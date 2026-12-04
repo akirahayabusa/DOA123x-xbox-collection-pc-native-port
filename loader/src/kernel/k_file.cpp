@@ -84,6 +84,24 @@ struct Resolved {
     bool raw_volume = false;
 };
 
+// Dead or Alive Ultimate's two discs hold the same files but one: doa1.txt or doa2.txt, which says which disc it is and so
+// which game is the main one. 1 looks for d:\doa2.txt when a game is over and starts 2 if it is there (0x3A680: on that
+// disc 1 only runs for 2's online lobby). One folder serves both here, so the marker is that of the game the player
+// started (g_cfg.doa_disc).
+bool is_doa_marker(const std::string &name)
+{
+    return g_cfg.doa_disc > 0 && (lower(name) == "doa1.txt" || lower(name) == "doa2.txt");
+}
+
+// The file in the folder that stands for the marker `name`; "" when the disc in the drive does not have that one
+std::string doa_marker(const std::string &name, const std::wstring &host_dir)
+{
+    if (name[3] != '0' + g_cfg.doa_disc) return "";
+    for (const char *f : {"doa1.txt", "doa2.txt"})
+        if (GetFileAttributesW((host_dir + L"\\" + widen(f)).c_str()) != INVALID_FILE_ATTRIBUTES) return f;
+    return "";
+}
+
 NTSTATUS resolve(HANDLE root, const XANSI_STRING *name, Resolved &r)
 {
     std::lock_guard<std::recursive_mutex> g(g_mutex);
@@ -135,6 +153,11 @@ NTSTATUS resolve(HANDLE root, const XANSI_STRING *name, Resolved &r)
     // "a\\b" names a\b on the Xbox (its file systems skip empty names; Ninja Gaiden 2004's downloader writes
     // "$c\<id>\\ContentMeta.xbx", r757); Windows would call the path invalid
     rest.erase(std::unique(rest.begin(), rest.end(), [](char a, char b) { return a == '\\' && b == '\\'; }), rest.end());
+    if (best->partition == -1 && !rest.empty() && is_doa_marker(rest.substr(1))) {
+        const std::string file = doa_marker(rest.substr(1), best->host);
+        if (file.empty()) return XSTATUS_OBJECT_NAME_NOT_FOUND;
+        rest = "\\" + file;
+    }
     r.host_nt = L"\\??\\" + best->host + widen(rest);
     // --game-override, then the port's rebuilt menus: a file of the same relative path there replaces the game's
     if (best->partition == -1 && !rest.empty())
@@ -703,6 +726,18 @@ NTSTATUS __stdcall NtQueryDirectoryFile(HANDLE FileHandle, HANDLE Event, void *A
         return XSTATUS_INVALID_PARAMETER;
     }
     if (ApcRoutine) KNOTE_ONCE("NtQueryDirectoryFile with an APC routine: completed synchronously, APC not queued");
+    if (is_doa_marker(mask)) { // FindFirstFile (Dead or Alive 2, 0x12FBE8)
+        HandleInfo hi;
+        const HandleInfo *dir = handle_info(FileHandle, hi);
+        if (dir && dir->mount && dir->mount->partition == -1) {
+            mask = doa_marker(mask, dir->mount->host);
+            if (mask.empty()) {
+                const NTSTATUS no_such_file = (NTSTATUS)0xC000000F;
+                complete(IoStatusBlock, no_such_file, 0, Event);
+                return no_such_file;
+            }
+        }
+    }
     std::wstring wmask = ansi_to_wide(mask.data(), mask.size());
     host::UNICODE_STRING us{(USHORT)(wmask.size() * 2), (USHORT)(wmask.size() * 2), wmask.data()};
     alignas(8) uint8_t buf[sizeof(FILE_ID_BOTH_DIR_INFO) + 1024];

@@ -13,6 +13,7 @@
 #include "input/mouse.h"
 #include "sha1.h"
 
+#include <algorithm>
 #include <atomic>
 #include <intrin.h>
 #include "build_profile.h"
@@ -137,6 +138,17 @@ uint32_t __cdecl DbgPrint(const char *Format, ...)
 
 // --- EEPROM settings ---
 
+// The console's time zone, minutes from local time to UTC: the PC's as it is today (daylight saving in it, so the games
+// are given no rule of their own). The games show the date and time of replays and saves. The dashboard and programs
+// without a profile keep UTC.
+static uint32_t time_zone_bias()
+{
+    if (running_unknown() || running_program(Program::Dashboard)) return 0;
+    TIME_ZONE_INFORMATION z = {};
+    const DWORD now = GetTimeZoneInformation(&z);
+    return (uint32_t)(z.Bias + (now == TIME_ZONE_ID_DAYLIGHT ? z.DaylightBias : now == TIME_ZONE_ID_STANDARD ? z.StandardBias : 0));
+}
+
 NTSTATUS __stdcall ExQueryNonVolatileSetting(uint32_t ValueIndex, uint32_t *Type, void *Value, uint32_t ValueLength,
                                              uint32_t *ResultLength)
 {
@@ -166,7 +178,7 @@ NTSTATUS __stdcall ExQueryNonVolatileSetting(uint32_t ValueIndex, uint32_t *Type
     uint32_t dword = 0, size = 4, type = 4 /* REG_DWORD */;
     bool known = true;
     switch (ValueIndex) {
-    case 0x000: dword = 0; break;                  // XC_TIMEZONE_BIAS (UTC)
+    case 0x000: dword = time_zone_bias(); break;   // XC_TIMEZONE_BIAS
     case 0x001: case 0x004: type = 3; break;       // XC_TZ_STD_NAME / XC_TZ_DLT_NAME (4 bytes)
     case 0x002: case 0x005: type = 3; break;       // XC_TZ_STD_DATE / XC_TZ_DLT_DATE
     case 0x003: case 0x006: dword = 0; break;      // XC_TZ_STD_BIAS / XC_TZ_DLT_BIAS
@@ -228,6 +240,10 @@ NTSTATUS __stdcall ExQueryNonVolatileSetting(uint32_t ValueIndex, uint32_t *Type
     if (Type) *Type = type;
     memset(Value, 0, size);
     if (type == 4) memcpy(Value, &dword, 4);
+    if (ValueIndex == 0xFF && size >= 8) { // the user's section: GetTimeZoneInformation reads the bias at +4 (DOA2 0x2B8916)
+        dword = time_zone_bias();
+        memcpy((uint8_t *)Value + 4, &dword, 4);
+    }
     if (ResultLength) *ResultLength = size;
     return XSTATUS_SUCCESS;
 }
@@ -339,6 +355,8 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     args.insert(args.begin(), {L"--log", new_log});
     if (with_data) args.insert(args.begin() + 2, {L"--launch-data", page_file});
     args.insert(args.begin(), extra.begin(), extra.end());
+    if (g_cfg.doa_disc > 0 && std::find(args.begin(), args.end(), L"--doa-disc") == args.end())
+        args.insert(args.begin(), {L"--doa-disc", std::to_wstring(g_cfg.doa_disc)});
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring cmd = L"\"" + std::wstring(exe) + L"\"";

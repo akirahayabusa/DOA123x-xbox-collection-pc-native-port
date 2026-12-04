@@ -247,6 +247,11 @@ bool parse_args()
         else if (a == L"--online") { g_cfg.online = true; settings_mark_cli("online"); } // the launcher's Register console
         else if (a == L"--online-unplugged") g_cfg.online_unplugged = true; // with the online files: no cable
         else if (a == L"--online-config-out") { if (!next(g_cfg.online_config_out)) return false; }
+        else if (a == L"--doa-disc") {
+            std::wstring v;
+            if (!next(v)) return false;
+            g_cfg.doa_disc = _wtoi(v.c_str());
+        }
         else if (a == L"--return-xbe") { if (!next(g_cfg.return_xbe)) return false; }
         else if (a == L"--online-check") { if (!next(g_cfg.online_check)) return false; }
         else if (a == L"--online-import") { if (!next(g_cfg.online_import)) return false; }
@@ -878,6 +883,9 @@ int run(void *reserve, unsigned reserve_size)
     bool known_build = profile != nullptr;
     g_cfg.known_build = known_build;
     g_cfg.profile = profile;
+    if (g_cfg.doa_disc < 0) // the game the player started, whichever disc its folder is of
+        g_cfg.doa_disc = !profile || profile->program != Program::Main ? 0 : profile->game == Game::DeadOrAlive1 ? 1
+                         : profile->game == Game::DeadOrAlive2 ? 2 : 0;
     logc("xbe: sha256 %s (%s)", hash.c_str(), profile ? profile->name : "UNKNOWN build");
     if (!known_build && !g_cfg.force) {
         std::string known;

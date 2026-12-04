@@ -120,6 +120,8 @@ struct Config {
     // Online play through Insignia (net/online.cpp, project/docs/09): off unless black.ini online = 1 (or --online-eeprom
     // and --online-hdd) names the player's registered xemu EEPROM and hard disk image; both are only read.
     bool online = false;
+    int doa_disc = -1;       // --doa-disc N: Dead or Alive Ultimate's disc in the drive, 1 or 2, 0 as the folder has it (main.cpp,
+                             // kernel/k_file.cpp doa_marker); -1 not given
     std::wstring return_xbe; // --return-xbe F: the game the port's Xbox Live dashboard goes back to (kernel/k_misc.cpp)
     std::wstring online_config_out; // --online-config-out F (tests): the disk's config area as the game left it, saved to F
                                     // after each write (net/online.cpp; the registered disk stays unchanged)
@@ -157,6 +159,8 @@ struct Config {
     bool background = false;   // --background (tests): window minimised without focus, audio muted
     bool trace_fog_ps = false; // --trace-fog-ps (diagnosis): trace the frame after the first fogged pixel-shader draw
     bool vs_divide_fix = true; // press-file "cfg:vsdivide:0": refraction coordinates divided per vertex, as the game does
+    bool vs_tex_w = true;      // press-file "cfg:progw:0": a vertex program's texture coordinates not divided by their w when the
+                               // pixels are the fixed pipeline's (d3d/vshader.cpp vs_tex_w_stages)
     uint32_t dump_vs_texmodes = 0; // press-file "cfg:dumpvs:HEX": in a traced frame, dump the vertex program inputs of pixel-shader draws with these texture modes
     uint32_t skip_caller = 0;  // press-file "cfg:skipcaller:HEX": drop draws with this game return address on the stack (diagnosis)
     uint32_t skip_texmodes = 0; // press-file "cfg:skiptexmodes:HEX": drop pixel-shader draws with these PSTextureModes (diagnosis)
