@@ -37,7 +37,7 @@ controllers are implemented anew. It is not an emulator, and it changes no game 
 
 ## How to use
 
-1. Download the zip from [Releases](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/releases) and unpack it to a folder that can be written
+1. Download **[doa-pc-0.1.0-t1-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-0.1.0-t1-win32.zip)** (5 MB) and unpack it to a folder that can be written
    to (not `Program Files`).
 2. Run `Dead or Alive PC Launcher.exe` and choose the game at the top left.
 3. On the Install page choose your own disc image (`.iso`). Ultimate has two discs; with either one installed both DOA1U and DOA2U can be played.
