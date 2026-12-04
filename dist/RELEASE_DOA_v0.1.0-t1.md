@@ -8,8 +8,6 @@
 1. 下载 `doa-pc-0.1.0-t1-win32.zip`，解压到能写入的文件夹（不要放在 `Program Files`）。
 2. 运行 `Dead or Alive PC Launcher.exe`，左上角选游戏，在「安装」页选镜像，再按「开始游戏」。终极版装任意一张光盘，1 和 2 都能玩。
 
-`-symbols.zip` 只用来分析崩溃，不用下载。
-
 ## 有什么
 
 - 高分辨率、抗锯齿、窗口 / 无边框 / 真全屏；16:9 和 4:3（死或生 1 终极版是 4:3 游戏）。
@@ -46,8 +44,6 @@ Not an emulator. You need your own US disc images; none are provided here.
 1. Download `doa-pc-0.1.0-t1-win32.zip` and unpack it to a folder that can be written to (not `Program Files`).
 2. Run `Dead or Alive PC Launcher.exe`, choose the game at the top left, choose your image on the Install page, then press Play. With either disc of
    Ultimate installed both 1 and 2 can be played.
-
-`-symbols.zip` is only for reading crash reports; you do not need it.
 
 ## What is in it
 

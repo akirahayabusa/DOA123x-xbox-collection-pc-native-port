@@ -34,7 +34,7 @@ function(ngb_version_info target type desc file)
   set(NGB_RC_NUMBERS "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},${NGB_VERSION_TWEAK}")
   if(target MATCHES "doa") # Dead or Alive's programs: their own name and number
     set(NGB_RC_PRODUCT "Dead or Alive PC Native Port")
-    set(NGB_RC_COMMENTS "Fan-made native PC port; https://github.com/akirahayabusa/doa-pc-native-port")
+    set(NGB_RC_COMMENTS "Fan-made native PC port; https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port")
     set(NGB_RC_VERSION "${DOA_VERSION_STRING}")
     string(REGEX REPLACE "-.*" "" NGB_RC_NUMBERS "${DOA_VERSION_STRING}")
     string(REPLACE "." "," NGB_RC_NUMBERS "${NGB_RC_NUMBERS},0")

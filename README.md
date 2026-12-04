@@ -34,7 +34,7 @@
 
 ## 使用
 
-1. 到 [Releases](https://github.com/akirahayabusa/doa-pc-native-port/releases) 下载压缩包，解压到一个能写入的文件夹（不要放在 `Program Files`）。
+1. 到 [Releases](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/releases) 下载压缩包，解压到一个能写入的文件夹（不要放在 `Program Files`）。
 2. 运行 `Dead or Alive PC Launcher.exe`，左上角选游戏。
 3. 在「安装」页选你自己的光盘镜像（`.iso`）。终极版有两张光盘，装任意一张，DOA1U 和 DOA2U 就都能玩。
 4. 按「开始游戏」。`Alt+Enter` 切换窗口和全屏。
@@ -73,7 +73,7 @@
 
 ## 反馈问题
 
-请到 [Issues](https://github.com/akirahayabusa/doa-pc-native-port/issues) 说明：哪一作、在什么地方、做了什么、看到什么，
+请到 [Issues](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/issues) 说明：哪一作、在什么地方、做了什么、看到什么，
 并附上 `logs\` 里那个游戏的日志，画面问题请附截图。日志里有 Windows 版本、显卡型号和文件夹路径；路径里若有你的名字，发之前可以改掉。
 
 请不要在这里索要或分享游戏镜像。

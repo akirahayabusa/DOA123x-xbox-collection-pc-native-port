@@ -204,7 +204,7 @@ const int kAnisoLevels[5] = {1, 2, 4, 8, 16};
 // The author's links on the About page. Clicking one opens it (kHitWebsite + index).
 const wchar_t *const kLinks[4] = {L"https://space.bilibili.com/20292587", L"mailto:2682557218@qq.com",
                                   L"https://github.com/akirahayabusa/ngb-pc-native-port-release",
-                                  L"https://github.com/akirahayabusa/doa-pc-native-port"};
+                                  L"https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port"};
 // Brightness and gamma sliders: the loader's range (settings.cpp clamps gain and gamma to 0.5 - 3.0), 0.05 steps
 constexpr float kSliderMin = 0.5f, kSliderMax = 3.0f, kSliderW = 260;
 // The window sizes offered (client area) for each shape; 0 x 0 = auto (the largest that fits the screen)
