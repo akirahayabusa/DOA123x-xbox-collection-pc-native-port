@@ -331,7 +331,16 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     std::wstring page_file = dir + L"\\" + stem + L"." + target + L".launchdata";
     if (with_data) {
         FILE *f = _wfopen(page_file.c_str(), L"wb");
-        if (!f) return false;
+        if (!f) { // a folder that cannot be written to: the page goes by the PC's temporary folder
+            wchar_t tmp[MAX_PATH + 1] = L"";
+            GetTempPathW(MAX_PATH + 1, tmp);
+            page_file = std::wstring(tmp) + stem + L"." + target + L".launchdata";
+            f = _wfopen(page_file.c_str(), L"wb");
+        }
+        if (!f) {
+            logf("[k] relaunch failed: cannot write %s", narrow(page_file).c_str());
+            return false;
+        }
         fwrite(page, 1, sizeof(XLAUNCH_DATA_PAGE), f);
         fclose(f);
     }
@@ -488,7 +497,8 @@ void __stdcall HalReturnToFirmware(uint32_t Routine)
         // There is no dashboard here; coming back from it starts the game afresh, so start default.xbe without data.
         std::wstring main_xbe = g_cfg.game_dir + L"\\default.xbe";
         logf("    no title to launch (the dashboard): starting %s afresh", narrow(main_xbe).c_str());
-        if (GetFileAttributesW(main_xbe.c_str()) != INVALID_FILE_ATTRIBUTES && relaunch(main_xbe, false)) {
+        // (Dead or Alive Ultimate's default.xbe only starts the game: started again by itself it would go on for ever)
+        if (!running_program(Program::Boot) && GetFileAttributesW(main_xbe.c_str()) != INVALID_FILE_ATTRIBUTES && relaunch(main_xbe, false)) {
             request_exit(0, "back from the dashboard");
             Sleep(INFINITE);
         }
