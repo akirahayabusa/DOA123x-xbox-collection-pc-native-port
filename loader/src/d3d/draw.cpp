@@ -17,6 +17,7 @@
 #include "d3d/state.h"
 #include "d3d/vshader.h"
 #include "fov.h"
+#include "game_features.h"
 #include "image.h"
 #include "kernel/xboxkrnl.h"
 #include "perf.h"
@@ -2537,10 +2538,14 @@ void draw_indexed_up(uint32_t xprim, uint32_t nidx, const uint16_t *idx, const v
     issue_draw(p.type, [&] { host3d::dev()->DrawIndexedPrimitiveUP(p.type, 0, mx - mn + 1, p.count, idx, D3DFMT_INDEX16, src, stride); });
 }
 
+// SetIndices' base vertex, during an indexed draw of the Dead or Alive games: every stream starts that many vertices later.
+// The other programs never set one.
+uint32_t g_draw_base;
+
 const uint8_t *stream_data(uint32_t stream)
 {
     VertexBuffer *vb = g_st.streams[stream].vb;
-    return vb ? (const uint8_t *)phys_to_virt(vb->Data) : nullptr;
+    return vb ? (const uint8_t *)phys_to_virt(vb->Data) + (size_t)g_draw_base * g_st.streams[stream].stride : nullptr;
 }
 
 } // namespace
@@ -3738,6 +3743,11 @@ void __stdcall D3DDevice_DrawIndexedVertices(uint32_t PrimitiveType, uint32_t Ve
     DTRACE("%u, %u, %p", PrimitiveType, VertexCount, pIndexData);
     pb_flush();
     perf::Scope perf_scope(perf::kDraw);
+    static const bool base_vertices = running_doa();
+    struct BaseVertex {
+        BaseVertex(uint32_t v) { g_draw_base = v; }
+        ~BaseVertex() { g_draw_base = 0; }
+    } base_vertex(base_vertices ? *(const uint32_t *)(g_dev + DEV_BASEVERTEX) : 0);
     DrawCtx ctx;
     if (!begin_draw(ctx, PrimitiveType) || !pIndexData || !VertexCount) return;
     if (ctx.path == Path::Prog) {

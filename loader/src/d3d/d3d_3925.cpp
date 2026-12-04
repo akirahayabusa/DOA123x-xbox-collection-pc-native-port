@@ -1,0 +1,357 @@
+// Dead or Alive 3's D3D library is of the first XDK (D3D8 1.0.3925), the others here are 5849's. The GPU and what the
+// library hands it are the same; what differs is how states are numbered and the shape of some calls:
+//
+// - Render states: 82 "simple" ones (0-81, the pixel shader's and those that are one NV2A method) are numbered the same.
+//   Later XDKs put 10 more after them and 10 more before PSTEXTUREMODES, and replaced MULTISAMPLETYPE by two others:
+//   FOGENABLE is 82 here and 92 there, PSTEXTUREMODES 116 and 136. From the addresses XbSymbolDatabase finds for 20 of
+//   them (docs/04 of the DOA port project) and the library's SetRenderStateNotInline (0x1B23E0: limits 0x52 and 0x74).
+// - Texture stage states: the first 22 are in another order (COLOROP first, then the address modes and filters); 22 and
+//   up the same (SetTextureStageStateNotInline, 0x1B2AF0: limit 0x16). The game's own calls agree with the order: the
+//   values it passes are operations, address modes and filters where the table says so.
+// - Four texture operations: 13 to 16 are BLENDTEXTUREALPHA, BLENDFACTORALPHA, BLENDTEXTUREALPHAPM, BLENDCURRENTALPHA, as in
+//   Windows' Direct3D 8 (the library's switch, 0x1BCC57: they blend by the alpha of argument 2 TEXTURE, 3 TFACTOR, .., 1
+//   CURRENT); later CURRENT comes first (0x352B17 in DOA2.xbe).
+// - Functions that return an object return a result and take a pointer to fill; SetVertexShaderConstant takes the register
+//   as D3D8 numbers it (-96..95); Present instead of Swap; deferred states are set by functions, not inline.
+//
+// The loader works on tables in 5849's order, its own memory here. The program writes only simple states into the library's
+// table itself (inline, before or after it calls SetRenderState_Simple), so those are copied in before anything is drawn;
+// it reads the others (to save and restore them), so what the functions set is also written to its table.
+#include "d3d/d3d_3925.h"
+
+#include "d3d/device.h"
+#include "d3d/dispatch.h"
+#include "d3d/pushbuf.h"
+#include "d3d/state.h"
+#include "d3d/xd3d.h"
+
+#include <cstring>
+#include <vector>
+
+namespace xd3d {
+
+void __stdcall D3DDevice_SetRenderStateNotInline(uint32_t State, uint32_t Value);
+void __stdcall D3DDevice_SetTextureStageStateNotInline(uint32_t Stage, uint32_t Type, uint32_t Value);
+Resource *__stdcall D3DDevice_CreateTexture2(uint32_t Width, uint32_t Height, uint32_t Depth, uint32_t Levels, uint32_t Usage,
+                                             uint32_t Format, uint32_t ResourceType);
+Surface *__stdcall D3DTexture_GetSurfaceLevel2(PixelContainer *pThis, uint32_t Level);
+Surface *__stdcall D3DDevice_GetBackBuffer2(int32_t index);
+Surface *__stdcall D3DDevice_GetRenderTarget2();
+Surface *__stdcall D3DDevice_GetDepthStencilSurface2();
+void __stdcall D3DDevice_SetVertexShaderConstantNotInlineFast(int Register, const float *pConstantData, uint32_t DwordCount);
+uint32_t __stdcall D3DDevice_Swap(uint32_t Flags);
+void __stdcall D3DDevice_SetTexture(uint32_t Stage, Resource *pTexture);
+void __stdcall D3DDevice_SetPixelShader(uint32_t Handle);
+void __stdcall D3DDevice_SetVertexShader(uint32_t Handle);
+void __stdcall D3DDevice_SetStreamSource(uint32_t StreamNumber, VertexBuffer *pStreamData, uint32_t Stride);
+
+uint32_t *g_old_render_state, *g_old_texture_state;
+
+namespace {
+
+constexpr uint32_t OLD_SIMPLE = 82, OLD_COMPLEX = 116, OLD_MAX = 144, OLD_MULTISAMPLETYPE = 134;
+constexpr uint32_t NONE = ~0u;
+
+uint32_t g_rs[XRS_MAX], g_ts[4 * 32]; // 5849's order
+
+uint32_t rs_new(uint32_t old)
+{
+    if (old < OLD_SIMPLE) return old;
+    if (old < OLD_COMPLEX) return old - OLD_SIMPLE + XRS_FOGENABLE;                         // .. PATCHSEGMENTS
+    if (old < OLD_MULTISAMPLETYPE) return old - OLD_COMPLEX + XRS_PSTEXTUREMODES;           // .. MULTISAMPLEMASK
+    if (old == OLD_MULTISAMPLETYPE) return NONE;
+    if (old < OLD_MULTISAMPLETYPE + 3) return old - (OLD_MULTISAMPLETYPE + 1) + XRS_SHADOWFUNC; // SHADOWFUNC, LINEWIDTH
+    if (old < OLD_MAX) return old - (OLD_MULTISAMPLETYPE + 3) + XRS_DXT1NOISEENABLE;        // .. DONOTCULLUNCOMPRESSED
+    return NONE;
+}
+
+uint32_t rs_old(uint32_t state) // by 5849's number
+{
+    static uint32_t map[XRS_MAX];
+    static bool made;
+    if (!made) {
+        for (uint32_t &m : map) m = NONE;
+        for (uint32_t i = 0; i < OLD_MAX; i++)
+            if (rs_new(i) != NONE) map[rs_new(i)] = i;
+        made = true;
+    }
+    return state < XRS_MAX ? map[state] : NONE;
+}
+
+// COLOROP, COLORARG0-2, ALPHAOP, ALPHAARG0-2, RESULTARG, TEXTURETRANSFORMFLAGS, ADDRESSU-W, MAG/MIN/MIPFILTER,
+// MIPMAPLODBIAS, MAXMIPLEVEL, MAXANISOTROPY, COLORKEYOP, COLORSIGN, ALPHAKILL
+uint32_t ts_new(uint32_t old) { return old < 10 ? old + 12 : old < 22 ? old - 10 : old; }
+uint32_t op_new(uint32_t op) { return op >= 13 && op <= 15 ? op + 1 : op == 16 ? 13 : op; }
+uint32_t op_old(uint32_t op) { return op >= 14 && op <= 16 ? op - 1 : op == 13 ? 16 : op; }
+bool is_op(uint32_t old_type) { return old_type == 0 || old_type == 4; } // COLOROP, ALPHAOP
+uint32_t ts_old(uint32_t type) { return type < 12 ? type + 10 : type < 22 ? type - 12 : type; }
+
+} // namespace
+
+void old_xdk_install()
+{
+    g_old_render_state = (uint32_t *)(uintptr_t)g_layout.render_state;
+    g_old_texture_state = (uint32_t *)(uintptr_t)g_layout.texture_state;
+    g_layout.render_state = (uint32_t)(uintptr_t)g_rs;
+    g_layout.texture_state = (uint32_t)(uintptr_t)g_ts;
+    logf("hooks: an XDK before 4034: render and texture states are translated (the program's tables at %p and %p)",
+         g_old_render_state, g_old_texture_state);
+}
+
+void old_xdk_sync_in_slow() { memcpy(g_rs, g_old_render_state, OLD_SIMPLE * 4); }
+
+void old_xdk_stored(uint32_t state)
+{
+    if (!g_old_render_state) return;
+    const uint32_t old = rs_old(state);
+    if (old != NONE) g_old_render_state[old] = g_rs[state];
+}
+
+void old_xdk_stored_texture(uint32_t stage, uint32_t type)
+{
+    if (!g_old_texture_state || stage >= 4 || type >= 32) return;
+    const uint32_t old = ts_old(type), v = g_ts[stage * 32 + type];
+    g_old_texture_state[stage * 32 + old] = is_op(old) ? op_old(v) : v;
+}
+
+void old_xdk_sync_out()
+{
+    if (!g_old_render_state) return;
+    for (uint32_t i = 0; i < XRS_MAX; i++) old_xdk_stored(i);
+    for (uint32_t s = 0; s < 4; s++)
+        for (uint32_t t = 0; t < 32; t++) old_xdk_stored_texture(s, t);
+}
+
+namespace old3925 {
+
+// ---- states ----
+
+void __stdcall SetRenderState_Deferred(uint32_t State, uint32_t Value)
+{
+    const uint32_t s = rs_new(State);
+    if (s == NONE) {
+        KNOTE_ONCE("SetRenderState_Deferred: state %u is not known", State);
+        return;
+    }
+    D3DDevice_SetRenderStateNotInline(s, Value);
+}
+
+void __stdcall SetTextureState_Deferred(uint32_t Stage, uint32_t Type, uint32_t Value)
+{
+    D3DDevice_SetTextureStageStateNotInline(Stage, ts_new(Type), is_op(Type) ? op_new(Value) : Value);
+}
+
+// D3DRS_MULTISAMPLETYPE: the library sets the render target again with the buffers of that type (0x1B2330)
+void __stdcall SetRenderState_MultiSampleType(uint32_t Value)
+{
+    DTRACE("0x%x", Value);
+    if (g_old_render_state[OLD_MULTISAMPLETYPE] != Value) logf("[d3d] D3DRS_MULTISAMPLETYPE = 0x%x: only stored", Value);
+    g_old_render_state[OLD_MULTISAMPLETYPE] = Value;
+}
+
+void __stdcall SetVertexShaderConstant(int Register, const float *pConstantData, uint32_t ConstantCount)
+{
+    D3DDevice_SetVertexShaderConstantNotInlineFast(Register + 96, pConstantData, ConstantCount * 4);
+}
+
+// ---- resources ----
+
+HRESULT __stdcall CreateTexture(uint32_t Width, uint32_t Height, uint32_t Levels, uint32_t Usage, uint32_t Format, uint32_t Pool,
+                                Resource **ppTexture)
+{
+    *ppTexture = D3DDevice_CreateTexture2(Width, Height, 1, Levels, Usage, Format, 3); // D3DRTYPE_TEXTURE
+    return D3D_OK;
+}
+
+HRESULT __stdcall CreateVolumeTexture(uint32_t Width, uint32_t Height, uint32_t Depth, uint32_t Levels, uint32_t Usage,
+                                      uint32_t Format, uint32_t Pool, Resource **ppVolumeTexture)
+{
+    *ppVolumeTexture = D3DDevice_CreateTexture2(Width, Height, Depth, Levels, Usage, Format, 4); // D3DRTYPE_VOLUMETEXTURE
+    return D3D_OK;
+}
+
+HRESULT __stdcall VertexBuffer_Lock(Resource *pThis, uint32_t OffsetToLock, uint32_t SizeToLock, uint8_t **ppbData, uint32_t Flags)
+{
+    DTRACE("%p, 0x%x, 0x%x, %p, 0x%x", pThis, OffsetToLock, SizeToLock, ppbData, Flags);
+    *ppbData = (uint8_t *)phys_to_virt(pThis->Data) + OffsetToLock;
+    return D3D_OK;
+}
+
+HRESULT __stdcall Texture_GetSurfaceLevel(PixelContainer *pThis, uint32_t Level, Surface **ppSurfaceLevel)
+{
+    *ppSurfaceLevel = D3DTexture_GetSurfaceLevel2(pThis, Level);
+    return D3D_OK;
+}
+
+struct LockedBox { // D3DLOCKED_BOX
+    int RowPitch, SlicePitch;
+    void *pBits;
+};
+
+HRESULT __stdcall VolumeTexture_LockBox(PixelContainer *pThis, uint32_t Level, LockedBox *pLockedVolume, const void *pBox, uint32_t Flags)
+{
+    DTRACE("%p, %u, %p, %p, 0x%x", pThis, Level, pLockedVolume, pBox, Flags);
+    uint32_t pitch, w, h;
+    const uint32_t off = texture_level_offset(pThis, 0, Level, &pitch, &w, &h);
+    if (pBox) KNOTE_ONCE("D3DVolumeTexture_LockBox: a box is given, the whole level is locked");
+    pLockedVolume->RowPitch = (int)pitch;
+    pLockedVolume->SlicePitch = (int)(pitch * h);
+    pLockedVolume->pBits = (uint8_t *)phys_to_virt(pThis->Data) + off;
+    texture_mark_dirty(pThis);
+    return D3D_OK;
+}
+
+// The indices' address is D3D__IndexData, the dword before the texture states: inline DrawIndexedPrimitive adds the start
+// index to it. The base vertex goes where later libraries keep it, for DrawIndexedVertices.
+Resource *g_indices;
+HRESULT __stdcall SetIndices(Resource *pIndexData, uint32_t BaseVertexIndex)
+{
+    DTRACE("%p, %u", pIndexData, BaseVertexIndex);
+    g_indices = pIndexData;
+    g_old_texture_state[-1] = pIndexData ? pIndexData->Data : 0;
+    *(uint32_t *)(g_dev + DEV_BASEVERTEX) = BaseVertexIndex;
+    return D3D_OK;
+}
+
+// ---- device ----
+
+HRESULT __stdcall GetBackBuffer(int32_t BackBuffer, uint32_t Type, Surface **ppBackBuffer)
+{
+    *ppBackBuffer = D3DDevice_GetBackBuffer2(BackBuffer);
+    return D3D_OK;
+}
+
+HRESULT __stdcall GetRenderTarget(Surface **ppRenderTarget)
+{
+    *ppRenderTarget = D3DDevice_GetRenderTarget2();
+    return D3D_OK;
+}
+
+HRESULT __stdcall GetDepthStencilSurface(Surface **ppZStencilSurface)
+{
+    *ppZStencilSurface = D3DDevice_GetDepthStencilSurface2();
+    return *ppZStencilSurface ? D3D_OK : (HRESULT)0x88760866; // D3DERR_NOTFOUND, as the library
+}
+
+HRESULT __stdcall Present(const void *pSourceRect, const void *pDestRect, void *pUnused3, void *pUnused4)
+{
+    if (pSourceRect || pDestRect) KNOTE_ONCE("Present with rectangles: the whole picture is shown");
+    D3DDevice_Swap(0);
+    return D3D_OK;
+}
+
+// ---- state blocks (D3DX's sprites: the menus) ----
+// Between BeginStateBlock and EndStateBlock states are set as always, and the inline part of each setter marks the state in a
+// table of flags (0x1C33A8, 516 bytes: D3D_ClearStateBlockFlags 0x1BE5C0); EndStateBlock keeps the values of the marked ones
+// (D3D_RecordStateBlock 0x1BE60A), CaptureStateBlock their values now, ApplyStateBlock sets them.
+constexpr uint32_t FLAGS = 0x001C33A8, FLAG_PS = 4, FLAG_VS = 5, FLAG_INDICES = 6, FLAG_STREAMS = 7, FLAG_PSC = 23, FLAG_VSC = 39,
+                   FLAG_RS = 231, FLAG_TS = 375, FLAG_REST = 503, FLAGS_SIZE = 516;
+
+struct StateBlock {
+    struct Item {
+        uint16_t flag;
+        uint32_t v[2];
+    };
+    std::vector<Item> items;
+};
+
+void capture(StateBlock &b)
+{
+    old_xdk_sync_in();
+    for (StateBlock::Item &i : b.items) {
+        const uint32_t f = i.flag;
+        if (f < FLAG_PS) i.v[0] = (uint32_t)(uintptr_t)g_st.textures[f];
+        else if (f == FLAG_PS) i.v[0] = g_st.pixel_shader;
+        else if (f == FLAG_VS) i.v[0] = g_st.vertex_shader;
+        else if (f == FLAG_INDICES) i.v[0] = (uint32_t)(uintptr_t)g_indices, i.v[1] = *(uint32_t *)(g_dev + DEV_BASEVERTEX);
+        else if (f < FLAG_PSC) i.v[0] = (uint32_t)(uintptr_t)g_st.streams[f - FLAG_STREAMS].vb, i.v[1] = g_st.streams[f - FLAG_STREAMS].stride;
+        else if (f >= FLAG_RS && f < FLAG_TS) i.v[0] = g_old_render_state[f - FLAG_RS];
+        else if (f >= FLAG_TS && f < FLAG_REST) i.v[0] = g_old_texture_state[(f - FLAG_TS) % 4 * 32 + (f - FLAG_TS) / 4];
+    }
+}
+
+HRESULT __stdcall BeginStateBlock()
+{
+    DTRACE("");
+    memset((void *)(uintptr_t)FLAGS, 0, FLAGS_SIZE);
+    return D3D_OK;
+}
+
+HRESULT __stdcall EndStateBlock(StateBlock **pToken)
+{
+    auto *b = new StateBlock();
+    const uint8_t *flags = (const uint8_t *)(uintptr_t)FLAGS;
+    for (uint32_t f = 0; f < FLAGS_SIZE; f++) {
+        if (!flags[f]) continue;
+        if ((f >= FLAG_PSC && f < FLAG_RS) || f >= FLAG_REST) {
+            KNOTE_ONCE("EndStateBlock: flag %u (a shader constant, transform, viewport, material) is not kept", f);
+            continue;
+        }
+        b->items.push_back({(uint16_t)f, {0, 0}});
+    }
+    capture(*b);
+    *pToken = b;
+    logf("[d3d] EndStateBlock: %zu states -> %p", b->items.size(), b);
+    return D3D_OK;
+}
+
+HRESULT __stdcall CaptureStateBlock(StateBlock *Token)
+{
+    DTRACE("%p", Token);
+    capture(*Token);
+    return D3D_OK;
+}
+
+HRESULT __stdcall ApplyStateBlock(StateBlock *Token)
+{
+    DTRACE("%p", Token);
+    for (const StateBlock::Item &i : Token->items) {
+        const uint32_t f = i.flag;
+        if (f < FLAG_PS) D3DDevice_SetTexture(f, (Resource *)(uintptr_t)i.v[0]);
+        else if (f == FLAG_PS) D3DDevice_SetPixelShader(i.v[0]);
+        else if (f == FLAG_VS) D3DDevice_SetVertexShader(i.v[0]);
+        else if (f == FLAG_INDICES) SetIndices((Resource *)(uintptr_t)i.v[0], i.v[1]);
+        else if (f < FLAG_PSC) D3DDevice_SetStreamSource(f - FLAG_STREAMS, (VertexBuffer *)(uintptr_t)i.v[0], i.v[1]);
+        else if (f >= FLAG_RS && f < FLAG_TS) SetRenderState_Deferred(f - FLAG_RS, i.v[0]);
+        else if (f >= FLAG_TS && f < FLAG_REST) SetTextureState_Deferred((f - FLAG_TS) % 4, (f - FLAG_TS) / 4, i.v[0]);
+    }
+    return D3D_OK;
+}
+
+HRESULT __stdcall DeleteStateBlock(StateBlock *Token)
+{
+    DTRACE("%p", Token);
+    delete Token;
+    return D3D_OK;
+}
+
+} // namespace old3925
+
+using namespace old3925;
+
+#define HN(addr, name, fn, params, ret) {addr, name, (void *)&fn, params, ret}
+static const Hle kTable[] = { // found by name (tools/gen_aux_tables.py)
+    HN(0x00000000, "D3DDevice_SetRenderState_Deferred", SetRenderState_Deferred, "ecx edx", false),
+    HN(0x00000000, "D3DDevice_SetTextureState_Deferred", SetTextureState_Deferred, "ecx edx s", false),
+    HN(0x00000000, "D3DDevice_SetRenderState_MultiSampleType", SetRenderState_MultiSampleType, "s", false),
+    HN(0x00000000, "D3DDevice_SetVertexShaderConstant", SetVertexShaderConstant, "s s s", false),
+    HN(0x00000000, "D3DDevice_CreateTexture", CreateTexture, "s s s s s s s", true),
+    HN(0x00000000, "D3DDevice_CreateVolumeTexture", CreateVolumeTexture, "s s s s s s s s", true),
+    HN(0x00000000, "D3DVertexBuffer_Lock", VertexBuffer_Lock, "s s s s s", true),
+    HN(0x00000000, "D3DTexture_GetSurfaceLevel", Texture_GetSurfaceLevel, "s s s", true),
+    HN(0x00000000, "D3DVolumeTexture_LockBox", VolumeTexture_LockBox, "s s s s s", true),
+    HN(0x00000000, "D3DDevice_SetIndices", SetIndices, "s s", true),
+    HN(0x00000000, "D3DDevice_GetBackBuffer", GetBackBuffer, "s s s", true),
+    HN(0x00000000, "D3DDevice_GetRenderTarget", GetRenderTarget, "s", true),
+    HN(0x00000000, "D3DDevice_GetDepthStencilSurface", GetDepthStencilSurface, "s", true),
+    HN(0x00000000, "D3DDevice_Present", Present, "s s s s", true),
+    HN(0x00000000, "D3DDevice_BeginStateBlock", BeginStateBlock, "", true),
+    HN(0x00000000, "D3DDevice_EndStateBlock", EndStateBlock, "s", true),
+    HN(0x00000000, "D3DDevice_CaptureStateBlock", CaptureStateBlock, "s", true),
+    HN(0x00000000, "D3DDevice_ApplyStateBlock", ApplyStateBlock, "s", true),
+    HN(0x00000000, "D3DDevice_DeleteStateBlock", DeleteStateBlock, "s", true),
+};
+
+#include "auxtab/d3d3925_tables.inc"
+
+} // namespace xd3d

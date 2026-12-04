@@ -11,6 +11,7 @@
 #include "audio/reverb.h"
 #include "audio/output.h"
 #include "build_profile.h"
+#include "d3d/d3d_3925.h"
 #include "d3d/dispatch.h"
 #include "kernel/kexports.h"
 #include "xbe.h"
@@ -927,6 +928,24 @@ std::string fmt_str(const WaveFormatEx *f)
     return b;
 }
 
+// DirectSound 1.0.3936 (Dead or Alive 3) names mix bins by a mask: in the buffer's description, in SetMixBins, and with a
+// list of volumes, one for each bit set from the lowest, in SetMixBinVolumes (0x1C6E7F)
+struct MaskBins {
+    MixBinVolumePair pairs[32];
+    MixBins bins;
+    MaskBins(uint32_t mask, const int32_t *volumes)
+    {
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < 32; i++)
+            if (mask >> i & 1) {
+                pairs[n] = {i, volumes ? volumes[n] : 0};
+                n++;
+            }
+        bins = {n, n ? pairs : nullptr};
+    }
+};
+bool mask_bins() { return xd3d::g_old_render_state != nullptr; }
+
 void set_bins(Voice &v, const MixBins *mb, bool volumes_only)
 {
     if (!mb || !mb->lpMixBinVolumePairs) {
@@ -1100,7 +1119,8 @@ HRESULT __stdcall DirectSoundCreateStream(StreamDesc *pdssd, Stream **ppStream)
 HRESULT __stdcall IDirectSound_CreateSoundBuffer(Object *pThis, BufferDesc *pdsbd, Buffer **ppBuffer, void *pUnk)
 {
     auto *b = new Buffer();
-    init_voice(*b, 2, pdsbd->lpwfxFormat, pdsbd->dwFlags, pdsbd->lpMixBins);
+    const MaskBins mask(mask_bins() ? (uint32_t)(uintptr_t)pdsbd->lpMixBins : 0, nullptr);
+    init_voice(*b, 2, pdsbd->lpwfxFormat, pdsbd->dwFlags, mask_bins() ? &mask.bins : pdsbd->lpMixBins);
     b->vtbl = kPlainVtbl;
     b->bytes = pdsbd->dwBufferBytes;
     if (b->bytes) { // the library allocates the buffer memory unless the game supplies it later
@@ -1455,7 +1475,16 @@ HRESULT __stdcall Voice_SetMixBins(void *p, const MixBins *mb)
 {
     STRACE("%p, %p", p, mb);
     std::lock_guard<VoiceLock> g(g_mutex);
-    if (Voice *v = as_voice(p)) set_bins(*v, mb, false);
+    const MaskBins mask(mask_bins() ? (uint32_t)(uintptr_t)mb : 0, nullptr);
+    if (Voice *v = as_voice(p)) set_bins(*v, mask_bins() ? &mask.bins : mb, false);
+    return S_OK;
+}
+HRESULT __stdcall Voice_SetMixBinVolumes_12(void *p, uint32_t dwMixBinMask, const int32_t *alVolumes)
+{
+    STRACE("%p, 0x%x, %p", p, dwMixBinMask, alVolumes);
+    std::lock_guard<VoiceLock> g(g_mutex);
+    const MaskBins mask(dwMixBinMask, alVolumes);
+    if (Voice *v = as_voice(p)) set_bins(*v, &mask.bins, true);
     return S_OK;
 }
 
@@ -1672,6 +1701,7 @@ static const xd3d::Hle kTable[] = {
     HN(0x0021971f, "IDirectSoundBuffer_SetFilter", IDirectSoundBuffer_Set1, "s s", true),
     HN(0x0021973b, "IDirectSoundBuffer_SetHeadroom", Voice_SetHeadroom, "s s", true),
     HN(0x00219757, "IDirectSoundBuffer_SetMixBinVolumes", Voice_SetMixBinVolumes, "s s", true),
+    HN(0x00000000, "IDirectSoundBuffer_SetMixBinVolumes_12", Voice_SetMixBinVolumes_12, "s s s", true), // Dead or Alive 3
     H(0x00219773, IDirectSoundBuffer_Play, "s s s s", true),
     H(0x002197af, IDirectSoundBuffer_StopEx, "s s s s", true),
     H(0x002197d3, IDirectSoundBuffer_SetLoopRegion, "s s s", true),

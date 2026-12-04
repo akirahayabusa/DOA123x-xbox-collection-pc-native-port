@@ -7,6 +7,7 @@
 #include "build_profile.h"
 #include "hooks.h"
 
+#include "d3d/d3d_3925.h"
 #include "d3d/dispatch.h"
 #include "d3d/draw.h"
 #include "d3d/host.h"
@@ -1824,6 +1825,7 @@ HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, u
     if (ppDevice) *ppDevice = g_dev;
     init_default_states();
     render_state()[XRS_PRESENTATIONINTERVAL] = pp->FullScreen_PresentationInterval;
+    old_xdk_sync_out();
     pb_init(g_push_base);
     kthread_create(nullptr, nullptr, 0, 0, (uint32_t)(uintptr_t)&vblank_thread, 0, 0, false, "vblank");
     logf("[d3d] device object %p, push buffer %p (%u KB), back buffer surface %p, depth surface %p", g_dev, g_push_base,
@@ -3565,7 +3567,9 @@ void __stdcall D3DDevice_SetRenderStateNotInline(uint32_t State, uint32_t Value)
 {
     DTRACE("%u, 0x%x", State, Value);
     pb_flush();
-    if (State < XRS_MAX) render_state()[State] = Value;
+    if (State >= XRS_MAX) return;
+    render_state()[State] = Value;
+    old_xdk_stored(State);
 }
 
 void __stdcall D3DDevice_SetRenderState_Simple(uint32_t Method, uint32_t Value)
@@ -3581,6 +3585,7 @@ void __stdcall D3DDevice_SetRenderState_Simple(uint32_t Method, uint32_t Value)
         DTRACE("0x%x", Value);                       \
         pb_flush();                                  \
         render_state()[state] = Value;               \
+        old_xdk_stored(state);                       \
     }
 RS_SETTER(D3DDevice_SetRenderState_NormalizeNormals, XRS_NORMALIZENORMALS)
 RS_SETTER(D3DDevice_SetRenderState_StencilEnable, XRS_STENCILENABLE)
@@ -3591,7 +3596,9 @@ void __stdcall D3DDevice_SetTextureStageStateNotInline(uint32_t Stage, uint32_t 
 {
     DTRACE("%u, %u, 0x%x", Stage, Type, Value);
     pb_flush();
-    if (Stage < 4 && Type < 32) texture_state(Stage)[Type] = Value;
+    if (Stage >= 4 || Type >= 32) return;
+    texture_state(Stage)[Type] = Value;
+    old_xdk_stored_texture(Stage, Type);
 }
 
 // FUN_002709a0: lazy state flush of the original library (processes the dirty flags). HLE applies state
@@ -3687,6 +3694,8 @@ void __stdcall D3DDevice_SetPixelShader(uint32_t Handle)
     if (const PixelShaderDef *def = ps_def(Handle)) {
         memcpy(render_state(), def, 57 * 4);
         render_state()[XRS_PSTEXTUREMODES] = def->PSTextureModes;
+        for (uint32_t i = 0; i < 57; i++) old_xdk_stored(i);
+        old_xdk_stored(XRS_PSTEXTUREMODES);
     }
 }
 

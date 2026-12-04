@@ -1,5 +1,6 @@
 #include "d3d/pushbuf.h"
 
+#include "d3d/d3d_3925.h"
 #include "d3d/device.h"
 #include "d3d/draw.h"
 #include "game_load.h"
@@ -136,6 +137,7 @@ void pb_init(uint32_t *base) { g_read = base; }
 
 void pb_flush()
 {
+    old_xdk_sync_in();
     if (!g_dev) return;
     uint32_t *put = *(uint32_t **)(g_dev + DEV_PUT);
     uint32_t *p = g_read;

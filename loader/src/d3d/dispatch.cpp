@@ -1,3 +1,4 @@
+#include "d3d/d3d_3925.h"
 #include "d3d/dispatch.h"
 
 #include "dashboard.h"
@@ -300,6 +301,7 @@ bool install_d3d_hooks(const BuildProfile &profile)
     if (profile.tables)
         for (const AuxLayout &l : kAuxLayouts)
             if (!strcmp(l.xbe, profile.tables)) g_layout = l.layout;
+    if (profile.game == Game::DeadOrAlive3) old_xdk_install();
     // Addresses a build does not fix (the bundled programs keep these in their device object): the loader's own memory.
     static float s_vs_constants[192][4];
     static uint32_t s_push_segment;
@@ -346,7 +348,7 @@ bool install_d3d_hooks(const BuildProfile &profile)
     std::vector<Hle> all;
     if (profile.tables) {
         for (auto table : {hle_device_table_aux, hle_resource_table_aux, hle_draw_table_aux, hle_dsound_table_aux, hle_input_table_aux,
-                           hle_ngb_extra_table_aux}) {
+                           hle_ngb_extra_table_aux, hle_3925_table_aux}) {
             size_t n = 0;
             const Hle *t = table(profile.tables, &n);
             all.insert(all.end(), t, t + n);

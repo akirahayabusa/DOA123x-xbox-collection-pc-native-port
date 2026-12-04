@@ -121,6 +121,7 @@ struct Viewport { // D3DVIEWPORT8
 
 // ---- device object fields read or written directly by game code (see NOTES.md) ----
 constexpr uint32_t DEV_PUT = 0x0000;          // push buffer write pointer
+constexpr uint32_t DEV_BASEVERTEX = 0x001C;   // SetIndices' base vertex (0x345700 in DOA2.xbe)
 constexpr uint32_t DEV_THRESHOLD = 0x0004;    // MakeRequestedSpace when PUT reaches this
 constexpr uint32_t DEV_STATEFLAGS = 0x0008;
 constexpr uint32_t DEV_GPUTIME = 0x002C;      // fence / GPU time

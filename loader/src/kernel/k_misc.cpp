@@ -560,6 +560,18 @@ uint64_t __stdcall KeQueryInterruptTime() // 100 ns units since the start
     return GetTickCount64() * 10000;
 }
 
+// The APC routine XAPI's ReadFileEx and WriteFileEx give with a read or write: their completion routine is the context, and
+// the OVERLAPPED starts with the I/O status block. Dead or Alive 3 reads its files this way (stopped at a black screen
+// without it, run/r070_doa3).
+void __stdcall NtUserIoApcDispatcher(void *ApcContext, uint32_t *IoStatusBlock, uint32_t Reserved)
+{
+    const NTSTATUS status = (NTSTATUS)IoStatusBlock[0];
+    KTRACE("%p, %p) status 0x%x, %u bytes (", ApcContext, IoStatusBlock, (uint32_t)status, IoStatusBlock[1]);
+    auto routine = (void(__stdcall *)(uint32_t error, uint32_t bytes, void *overlapped))ApcContext;
+    if (status >= 0) routine(0, IoStatusBlock[1], IoStatusBlock);
+    else routine(RtlNtStatusToDosError(status), 0, IoStatusBlock);
+}
+
 uint32_t __stdcall RtlCompareMemory(const uint8_t *Source1, const uint8_t *Source2, uint32_t Length) // the bytes that are equal, from the start
 {
     uint32_t i = 0;

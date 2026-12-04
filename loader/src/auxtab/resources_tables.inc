@@ -136,6 +136,16 @@ static const Hle kAuxResourcesDOA1[] = {
     {0x00168460u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false}, // jmp thunk to 0x0016da60
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxResourcesDOA3[] = {
+    {0x001b49a0u, "D3DResource_AddRef", (void *)&D3DResource_AddRef, "s", true},
+    {0x001b49e0u, "D3DResource_Release", (void *)&D3DResource_Release, "s", true},
+    {0x001b4880u, "D3D_DestroyResource", (void *)&D3D_DestroyResource, "s", false},
+    {0x001b4b30u, "D3DTexture_LockRect", (void *)&D3DTexture_LockRect, "s s s s s", true},
+    {0x001ba090u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false},
+    {0x001b4c40u, "D3DSurface_GetDesc", (void *)&D3DSurface_GetDesc, "s s", false},
+    {0x001b4ad0u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false}, // jmp thunk to 0x001ba090
+    {0, nullptr, nullptr, "", false},
+};
 const Hle *hle_resource_table_aux(const char *xbe, size_t *count)
 {
     if (!strcmp(xbe, "NinjaTomoe")) {
@@ -181,6 +191,10 @@ const Hle *hle_resource_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOA1")) {
         *count = sizeof kAuxResourcesDOA1 / sizeof kAuxResourcesDOA1[0] - 1;
         return kAuxResourcesDOA1;
+    }
+    if (!strcmp(xbe, "DOA3")) {
+        *count = sizeof kAuxResourcesDOA3 / sizeof kAuxResourcesDOA3[0] - 1;
+        return kAuxResourcesDOA3;
     }
     *count = 0;
     return nullptr;

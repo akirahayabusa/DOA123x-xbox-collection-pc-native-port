@@ -56,6 +56,12 @@ static const Hle kAuxDrawDOA1[] = {
     {0x001665c0u, "D3DDevice_DrawIndexedVertices", (void *)&D3DDevice_DrawIndexedVertices, "s s s", false},
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxDrawDOA3[] = {
+    {0x001b3760u, "D3DDevice_DrawVerticesUP", (void *)&D3DDevice_DrawVerticesUP, "s s s s", false},
+    {0x001b38a0u, "D3DDevice_DrawVertices", (void *)&D3DDevice_DrawVertices, "s s s", false},
+    {0x001b3940u, "D3DDevice_DrawIndexedVertices", (void *)&D3DDevice_DrawIndexedVertices, "s s s", false},
+    {0, nullptr, nullptr, "", false},
+};
 const Hle *hle_draw_table_aux(const char *xbe, size_t *count)
 {
     if (!strcmp(xbe, "NinjaTomoe")) {
@@ -101,6 +107,10 @@ const Hle *hle_draw_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOA1")) {
         *count = sizeof kAuxDrawDOA1 / sizeof kAuxDrawDOA1[0] - 1;
         return kAuxDrawDOA1;
+    }
+    if (!strcmp(xbe, "DOA3")) {
+        *count = sizeof kAuxDrawDOA3 / sizeof kAuxDrawDOA3[0] - 1;
+        return kAuxDrawDOA3;
     }
     *count = 0;
     return nullptr;

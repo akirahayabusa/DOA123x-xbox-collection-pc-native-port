@@ -44,6 +44,7 @@ enum class Game : uint8_t {
     XboxDashboard,    // the console's Xbox Live dashboard
     DeadOrAlive1,     // Dead or Alive 1 Ultimate (2004; Doa1.xbe on either disc of Dead or Alive Ultimate)
     DeadOrAlive2,     // Dead or Alive 2 Ultimate (DOA2.xbe) and the discs' boot program, which starts either game
+    DeadOrAlive3,     // Dead or Alive 3 (2001): an XDK before the others' (d3d/d3d_3925.cpp)
 };
 // Which of its game's programs a build is: the game itself or a program it launches
 enum class Program : uint8_t {
@@ -360,6 +361,18 @@ inline const BuildProfile kProfileDoaBoot = {
     0, 0, 0, nullptr, 0, 0, "DOABOOT", L"Dead or Alive Ultimate", // no tables of that name: no library section to hook
 };
 
+// DEAD OR ALIVE 3 (title 54430001, XBE of 2001-10-26; D3D8 1.0.3925, DSOUND 3936, XAPI 3911, plain, not LTCG).
+// Initializer tables from _rtinit (0x168411) and _cinit (0x1683B9); it runs on XAPI fibers. Its only rdtsc (0x1810D2) is in
+// a function that does not use the result.
+inline const BuildProfile kProfileDoa3 = {
+    "DEAD OR ALIVE 3",
+    "e523dd15d0765899a43a1824c023e0219d129e9a8b41e8213e4e645755d2bfa3",
+    0x54430001, 28, Game::DeadOrAlive3, Program::Main,
+    {{0x219640, 0x21964C}, {0x219650, 0x2196F4}, {0x2196F8, 0x21970C}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x001E59E0, 0x00164FEF, 0x00B228C8, nullptr, 0, 0, "DOA3", L"Dead or Alive 3",
+};
+
 inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurricaneX21, &kProfileNgbUs,
                                                 &kProfileNgbHurricaneJp, &kProfileNgbBasicX2, &kProfileNinjaTomoe, &kProfileNinjaTrilogy,
                                                 &kProfileNinjaFCJ, &kProfileNinjaFCU, &kProfileNg04Tu,
@@ -367,7 +380,7 @@ inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurr
                                                 &kProfileNgbUsRetail, &kProfileNinjaTomoeRetail, &kProfileNinjaTrilogyRetail,
                                                 &kProfileNg04Downloader, &kProfileNg04DownloaderTu,
                                                 &kProfileNg04Updater, &kProfileXod,
-                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot};
+                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3};
 
 // Ninja Gaiden 2004's disc as Redump has it ("Ninja Gaiden (USA, Asia) (En,Ja)", the user's, 2026-11-01): the same
 // build 1.02.04 as the files above (same time stamp and sections) but each program without the one byte those carry in

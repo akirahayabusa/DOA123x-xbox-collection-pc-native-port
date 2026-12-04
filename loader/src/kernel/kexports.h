@@ -30,6 +30,7 @@ void __stdcall KeInitializeInterrupt(XKINTERRUPT *Interrupt, void *ServiceRoutin
 BOOLEAN __stdcall KeSynchronizeExecution(XKINTERRUPT *Interrupt, void *SynchronizeRoutine, void *SynchronizeContext);
 void __stdcall KeQuerySystemTime(LARGE_INTEGER *CurrentTime);
 uint64_t __stdcall KeQueryInterruptTime();
+void __stdcall NtUserIoApcDispatcher(void *ApcContext, uint32_t *IoStatusBlock, uint32_t Reserved);
 uint32_t __stdcall RtlCompareMemory(const uint8_t *Source1, const uint8_t *Source2, uint32_t Length);
 void __stdcall RtlFillMemoryUlong(uint32_t *Destination, uint32_t Length, uint32_t Pattern);
 NTSTATUS __stdcall KeSaveFloatingPointState(void *FloatSave);
@@ -54,6 +55,7 @@ void __stdcall XcBlockCryptCBC(uint32_t Cipher, uint32_t InputLength, uint8_t *O
 
 // Memory (k_memory.cpp)
 void *__stdcall ExAllocatePoolWithTag(uint32_t NumberOfBytes, uint32_t Tag);
+void *__stdcall ExAllocatePool(uint32_t NumberOfBytes);
 void __stdcall ExFreePool(void *P);
 uint32_t __stdcall ExQueryPoolBlockSize(void *PoolBlock);
 void *__stdcall MmAllocateContiguousMemory(uint32_t NumberOfBytes);

@@ -83,6 +83,8 @@ namespace xk {
 
 // --- pool ---
 
+void *__stdcall ExAllocatePool(uint32_t NumberOfBytes) { return ExAllocatePoolWithTag(NumberOfBytes, 'enoN'); }
+
 void *__stdcall ExAllocatePoolWithTag(uint32_t NumberOfBytes, uint32_t Tag)
 {
     KTRACE("%u, '%.4s'", NumberOfBytes, (const char *)&Tag);

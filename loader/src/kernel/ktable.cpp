@@ -88,11 +88,13 @@ const KExport kExports[] = {
     STUB(227, NtSetIoCompletion, 5),
     STUB(229, NtSetTimerEx, 8),
     STUB(230, NtSignalAndWaitForSingleObjectEx, 5),
-    STUB(232, NtUserIoApcDispatcher, 3),
+    F(232, NtUserIoApcDispatcher, 3),
     STUB(237, NtWriteFileGather, 8),
     STUB(243, ObOpenObjectByName, 4),
     F(268, RtlCompareMemory, 3),
     F(285, RtlFillMemoryUlong, 3),
+    // --- Dead or Alive 3's ---
+    F(14, ExAllocatePool, 1),
     // --- BLACK's imports ---
     F(1, AvGetSavedDataAddress, 0),
     F(2, AvSendTVEncoderOption, 4),

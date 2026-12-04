@@ -103,6 +103,7 @@ add_library(blackrt SHARED
   src/d3d/draw.cpp
   src/d3d/formats.cpp
   src/d3d/resources.cpp
+  src/d3d/d3d_3925.cpp
   src/d3d/texture.cpp
   src/d3d/vshader.cpp
   src/d3d/nv2a_vsh.cpp
