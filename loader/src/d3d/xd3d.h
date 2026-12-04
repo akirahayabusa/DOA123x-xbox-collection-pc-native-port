@@ -138,6 +138,13 @@ constexpr uint32_t DEV_ZBUFFER = 0x1A08;      // Surface*
 // the front one as "the previous frame" (docs/04 §3.13).
 constexpr uint32_t DEV_BACKBUFFER = 0x1A14;
 constexpr uint32_t DEV_FRONTBUFFER = 0x1A18;
+// How the library keeps them (CDevice_InitializeFrameBuffers, 0x34BE80 in DOA2.xbe): the count, pointers to the surface
+// headers (back buffer, front buffer, third buffer) and the headers themselves, in the device object.
+constexpr uint32_t DEV_FB_COUNT = 0x1A10;
+constexpr uint32_t DEV_FB_HEADERS = 0x1A24; // Surface [3]
+constexpr uint32_t DEV_DEPTHBUFFER = 0x1A20; // Surface *: the automatic depth buffer
+constexpr uint32_t DEV_DEPTH_HEADER = 0x1A6C;
+constexpr uint32_t DEV_TILES = 0x1AC0; // D3DTILE [8], six dwords each
 constexpr uint32_t DEV_SWAPCALLBACK = 0x1DB4;  // m_SwapCallback
 constexpr uint32_t DEV_VBLANKCALLBACK = 0x1DB8; // m_VBlankCallback (set by game code)
 constexpr uint32_t DEV_VBLANKEVENT = 0x1DBC;   // m_VerticalBlankEvent

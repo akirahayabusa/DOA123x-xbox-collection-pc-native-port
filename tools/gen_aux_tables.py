@@ -26,6 +26,15 @@ XBES = ['NinjaTomoe', 'NinjaTrilogy', 'NinjaFCJ', 'NinjaFCU', 'NG04TU', 'NG04DIS
 # project's own work folder, the third argument.
 DOA = {'DOA2': 'DOA2', 'DOA1': 'Doa1'}
 DOA_WORK = None
+# XbSymbolDatabase's parameters are wrong here: the code (0x349500 in DOA2.xbe) takes one and ends in ret 4
+FIXED_PARAMS = {'D3DDevice_GetPixelShader'}
+# implementations written for them: the other programs never call these, or run the library's own (NATIVE_FUNCS)
+DOA_ONLY = {'D3DDevice_Reset', 'D3DDevice_BeginVisibilityTest', 'D3DDevice_InsertCallback', 'D3DDevice_InsertFence',
+            'D3DDevice_BlockOnFence', 'D3DDevice_KickPushBuffer', 'D3D_KickOffAndWaitForIdle', 'D3DDevice_SetTile',
+            'D3DDevice_SetFlickerFilter', 'D3DDevice_SetSoftDisplayFilter', 'D3DDevice_GetVertexShader',
+            'D3DDevice_GetPixelShader', 'D3DDevice_GetTexture2', 'D3DDevice_GetMaterial', 'D3DDevice_CopyRects',
+            'D3DDevice_PersistDisplay', 'D3DDevice_SwitchTexture', 'D3DDevice_GetVertexShaderConstant'}
+NOT_DOA = {'PersistDisplay'}  # they have their own (D3DDevice_PersistDisplay)
 # where each XBE is, relative to the work dir (default: ../game/x21/<name>.xbe). NG04TU: Ninja Gaiden (2004) title
 # update 1.06.04 (TDATA/54430003/$u/default.xbe), the main program the Hurricane Packs need; NG04DISC: its disc program
 # 1.02.04, run when the update is not installed; NG04DL: the disc's downloader.xbe (the XDK content downloader the
@@ -66,7 +75,10 @@ NATIVE_FUNCS = {'NG04DL': [0x000404D0, 0x00040440, 0x0004C620, 0x0004C660, 0x000
                            0x0008C9FB],
                 # Dead or Alive: D3D_SetPushBufferSize (two values into the library's data, read by its CreateDevice only),
                 # D3DResource_Register (the resource header's Data + a base, to a physical address) and GetType (reads the header)
-                'DOA2': [0x0034A450, 0x00347FA0, 0x00347F10],
+                # DOA2 also: GetViewport, GetVisibilityTestResult and GetTile (device fields the HLE keeps), SetIndices,
+                # GetLevelCount, the contiguous memory functions, GetScreenSpaceOffset and GetPersistedSurface (the kernel's)
+                'DOA2': [0x0034A450, 0x00347FA0, 0x00347F10, 0x00344360, 0x00344450, 0x003444F0, 0x00345700, 0x00348040,
+                         0x003499F0, 0x00349A30, 0x00344600, 0x00344530],
                 'DOA1': [0x00168C80, 0x00160A40, 0x00160900],
                 # the dashboard's Xbox Live part: the same functions of the same D3D library (matched by name and bytes)
                 'XOD': [0x000EBEF0, 0x000EBE60, 0x000EBFA0, 0x000EBFE0, 0x000E8FE0, 0x000EA4F0, 0x000E7EA0,
@@ -260,6 +272,8 @@ def main():
                         out.append('    {0x%08xu, "%s", (void *)&%s, "%s", %s}, // %s' % (a, api, impl, params, ret, how))
                 for kind, addr, api, impl, params, ret in ([] if x in code_maps else entries):
                     api = api or impl
+                    if api in (NOT_DOA if x in DOA else DOA_ONLY):
+                        continue
                     s = None
                     for cand in (api, 'D3DDevice_' + api, 'D3D_' + api, 'Direct3D_' + api, 'IDirectSound_' + api,
                                  api[4:] if api.startswith('D3D_') else api):  # XbSymbolDatabase: Get2DSurfaceDesc
@@ -268,7 +282,7 @@ def main():
                             break
                     if not s or s['addr'] in done:
                         continue
-                    p = sources(s)
+                    p = params if api in FIXED_PARAMS else sources(s)
                     if len(p.split()) != len(params.split()):
                         report.append('  %s %s: %s at 0x%08x has %d parameters, the implementation takes %d' %
                                       (x, tu, s['name'], s['addr'], len(p.split()), len(params.split())))

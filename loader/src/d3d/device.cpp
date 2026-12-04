@@ -154,10 +154,29 @@ Surface *make_surface(uint32_t width, uint32_t height, uint32_t xfmt)
     return s;
 }
 
+// The back buffer's multisample type (Reset, CreateDevice): samples across and down. With a supersampling type the back
+// buffer and its depth buffer are that much larger than the front buffer, but the library clamps viewports to the front
+// buffer's size and scales them up itself (SetViewport 0x344E10, D3D_CommonSetMultiSampleModeAndScale 0x347130 in
+// DOA2.xbe): the game draws in front-buffer pixels. The host draws at its own scale instead, so here such a buffer has
+// the front buffer's size, and the one host target serves with supersampling on and off.
+uint32_t g_ss_x = 1, g_ss_y = 1;
+bool g_game_fb; // the game's own frame buffers (game_frame_buffers)
+
 void surface_size(const PixelContainer *s, uint32_t *w, uint32_t *h)
 {
     uint32_t d, l;
     pixel_container_dims(s, w, h, &d, &l);
+    // Dead or Alive 2 Ultimate at times sets their headers' width to the pitch's 768 pixels; the picture is 720 wide in them
+    if (g_game_fb && (s == g_frontbuffer || s == g_backbuffer || s == g_depthbuffer)) {
+        *w = (uint32_t)g_width;
+        *h = (uint32_t)g_height;
+        return;
+    }
+    if (g_ss_x * g_ss_y != 1 && *w == (uint32_t)g_width * g_ss_x && *h == (uint32_t)g_height * g_ss_y &&
+        ((g_backbuffer && s->Data == g_backbuffer->Data) || (g_depthbuffer && s->Data == g_depthbuffer->Data))) {
+        *w = (uint32_t)g_width;
+        *h = (uint32_t)g_height;
+    }
 }
 
 } // namespace
@@ -1504,7 +1523,9 @@ void upload_cpu_backbuffer()
         uint32_t *o = (uint32_t *)((uint8_t *)lr.pBits + y * lr.Pitch);
         const uint8_t *row = src + y * pitch;
         if (!bits16) {
-            memcpy(o, row, w * 4);
+            if (g_ss_x * g_ss_y == 1) memcpy(o, row, w * 4);
+            else // a supersampled buffer: one sample of each pixel (surface_size)
+                for (uint32_t x = 0; x < w; x++) o[x] = ((const uint32_t *)(src + (size_t)y * g_ss_y * pitch))[x * g_ss_x];
             continue;
         }
         const uint16_t *p = (const uint16_t *)row;
@@ -1624,6 +1645,48 @@ void hle_flush() { pb_flush(); }
 
 // ---- Direct3D ----
 
+// D3DPRESENT_PARAMETERS::BufferSurfaces / DepthStencilSurface: frame buffers the game made itself (Dead or Alive 2 Ultimate:
+// one block for its plain and its supersampled buffers). The library copies the surface headers into the device object
+// and works with the copies (CDevice_InitializeFrameBuffers, 0x34BFA2 and 0x34C014 in DOA2.xbe); the game later changes
+// the copies' Size through GetBackBuffer2. False: none given, the library makes them.
+bool game_frame_buffers(const PresentParameters *pp)
+{
+    if (!pp->BufferSurfaces[0]) return false;
+    g_game_fb = true;
+    uint32_t count = (pp->BackBufferCount ? pp->BackBufferCount : 1) + 1; // with the front buffer
+    if (count > 3) count = 3;
+    dev_field<uint32_t>(DEV_FB_COUNT) = count;
+    for (uint32_t i = 0; i < count; i++) {
+        Surface *h = (Surface *)(g_dev + DEV_FB_HEADERS) + i;
+        *h = *pp->BufferSurfaces[i];
+        h->Common++;
+        dev_field<Surface *>(DEV_BACKBUFFER + 4 * i) = h;
+    }
+    g_backbuffer = dev_field<Surface *>(DEV_BACKBUFFER);
+    g_frontbuffer = dev_field<Surface *>(DEV_FRONTBUFFER);
+    g_depthbuffer = nullptr;
+    if (pp->DepthStencilSurface) {
+        g_depthbuffer = (Surface *)(g_dev + DEV_DEPTH_HEADER);
+        *g_depthbuffer = *pp->DepthStencilSurface;
+        g_depthbuffer->Common++;
+    }
+    dev_field<Surface *>(DEV_DEPTHBUFFER) = g_depthbuffer;
+    logf("[d3d] the game's own frame buffers: back 0x%08x, front 0x%08x, depth 0x%08x", g_backbuffer->Data, g_frontbuffer->Data,
+         g_depthbuffer ? g_depthbuffer->Data : 0);
+    return true;
+}
+
+// The multisample type's parts the game can read back (as CDevice_InitializeFrameBuffers sets them, 0x34BF18)
+void set_multisample(const PresentParameters *pp)
+{
+    uint32_t ms = pp->MultiSampleType ? pp->MultiSampleType : 0x11; // D3DMULTISAMPLE_NONE
+    const bool super = (ms & 0x2000) != 0; // 0x1000: multisampling, which needs nothing here
+    g_ss_x = super ? std::max(1u, (ms >> 4) & 0xF) : 1;
+    g_ss_y = super ? std::max(1u, ms & 0xF) : 1;
+    dev_field<float>(0x096C) = (float)((ms >> 4) & 0xF); // back buffer scale x (GetBackBufferScale)
+    dev_field<float>(0x0970) = (float)(ms & 0xF);        // back buffer scale y
+}
+
 uint32_t __stdcall Direct3D_GetAdapterModeCount(uint32_t Adapter)
 {
     DTRACE("%u", Adapter);
@@ -1724,12 +1787,15 @@ HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, u
     if (bb_fmt != pp->BackBufferFormat || (pp->EnableAutoDepthStencil && z_fmt != pp->AutoDepthStencilFormat))
         logf("[d3d] frame buffers made linear: back buffer format 0x%x -> 0x%x, depth 0x%x -> 0x%x", pp->BackBufferFormat, bb_fmt,
              pp->AutoDepthStencilFormat, z_fmt);
-    g_backbuffer = make_surface(g_width, g_height, bb_fmt);
-    if (pp->EnableAutoDepthStencil)
-        g_depthbuffer = make_surface(g_width, g_height, z_fmt);
+    if (!game_frame_buffers(pp)) {
+        g_backbuffer = make_surface(g_width, g_height, bb_fmt);
+        if (pp->EnableAutoDepthStencil)
+            g_depthbuffer = make_surface(g_width, g_height, z_fmt);
+        g_frontbuffer = make_surface(g_width, g_height, bb_fmt);
+    }
+    set_multisample(pp);
     dev_field<Surface *>(DEV_RENDERTARGET) = g_backbuffer;
     dev_field<Surface *>(DEV_ZBUFFER) = g_depthbuffer;
-    g_frontbuffer = make_surface(g_width, g_height, bb_fmt);
     dev_field<Surface *>(DEV_BACKBUFFER) = g_backbuffer;
     dev_field<Surface *>(DEV_FRONTBUFFER) = g_frontbuffer;
     g_st.render_target = g_backbuffer;
@@ -1753,6 +1819,29 @@ HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, u
     kthread_create(nullptr, nullptr, 0, 0, (uint32_t)(uintptr_t)&vblank_thread, 0, 0, false, "vblank");
     logf("[d3d] device object %p, push buffer %p (%u KB), back buffer surface %p, depth surface %p", g_dev, g_push_base,
          PUSH_BYTES / 1024, g_backbuffer, g_depthbuffer);
+    return D3D_OK;
+}
+
+HRESULT __stdcall D3DDevice_SetRenderTarget(Surface *pRenderTarget, Surface *pNewZStencil);
+HRESULT __stdcall D3DDevice_Clear(uint32_t Count, const D3DRECT *pRects, uint32_t Flags, uint32_t Color, float Z, uint32_t Stencil);
+
+// D3DDevice_Reset: new frame buffers, then the back buffer bound and its depth and stencil cleared (0x344720 in DOA2.xbe).
+// Dead or Alive 2 Ultimate resets to change the presentation interval, between interlaced and progressive scan, and to
+// and from its supersampled back buffer; always 720x480. The picture's size on the host does not change.
+HRESULT __stdcall D3DDevice_Reset(PresentParameters *pp)
+{
+    DTRACE("%p", pp);
+    pb_flush();
+    logf("[d3d] Reset: %ux%u fmt 0x%x x%u, ms 0x%x, swap %u, depth %u fmt 0x%x, flags 0x%x, interval 0x%x (frame %u)",
+         pp->BackBufferWidth, pp->BackBufferHeight, pp->BackBufferFormat, pp->BackBufferCount, pp->MultiSampleType, pp->SwapEffect,
+         pp->EnableAutoDepthStencil, pp->AutoDepthStencilFormat, pp->Flags, pp->FullScreen_PresentationInterval, g_frame_count.load());
+    if ((int)pp->BackBufferWidth != g_width || (int)pp->BackBufferHeight != g_height)
+        logf("[d3d] Reset to another size (%dx%d before): not done, the picture keeps its size", g_width, g_height);
+    set_multisample(pp);
+    game_frame_buffers(pp); // none given: the loader's own stay
+    render_state()[XRS_PRESENTATIONINTERVAL] = pp->FullScreen_PresentationInterval;
+    D3DDevice_SetRenderTarget(g_backbuffer, g_depthbuffer);
+    D3DDevice_Clear(0, nullptr, XCLEAR_ZBUFFER | 0x02, 0, 1.0f, 0);
     return D3D_OK;
 }
 
@@ -3301,6 +3390,10 @@ void __stdcall D3DDevice_SetMaterial(const D3DMATERIAL9 *pMaterial)
         logf("[rt] SetMaterial: diffuse %g %g %g %g ambient %g %g %g emissive %g %g %g power %g", pMaterial->Diffuse.r, pMaterial->Diffuse.g,
              pMaterial->Diffuse.b, pMaterial->Diffuse.a, pMaterial->Ambient.r, pMaterial->Ambient.g, pMaterial->Ambient.b, pMaterial->Emissive.r,
              pMaterial->Emissive.g, pMaterial->Emissive.b, pMaterial->Power);
+    // The library's SetMaterial is this copy (0x3443A0 in DOA2.xbe); the draws take the material from there
+    // (sync_material_from_device). Without it every one of them put the device's zeros back: Dead or Alive 2's fighters,
+    // whose alpha is the material's, failed the alpha test and were not seen.
+    memcpy(g_dev + 0x0F00, pMaterial, sizeof(D3DMATERIAL9)); // DEV_MATERIAL
     g_material = *pMaterial;
     g_material_set = true;
     g_ffp_light_gen++;
@@ -3609,6 +3702,206 @@ void __stdcall D3D_BlockOnTime(uint32_t Time, BOOL MakeSpace) { DTRACE("%u, %d",
 #define H(addr, fn, params, ret) {addr, #fn, (void *)&fn, params, ret}
 #define NATIVE(addr, name) {addr, name, nullptr, "", false}
 
+// ---- functions only plain D3D8 programs call (Dead or Alive Ultimate) ----
+// What the host does is complete when the call returns, so there is nothing to wait for or to kick off but the inline
+// push buffer. Getters whose device field the HLE does not keep answer from its own state.
+
+void vis_begin();
+void __stdcall D3DDevice_BeginVisibilityTest()
+{
+    DTRACE("");
+    pb_flush();
+    vis_begin();
+}
+
+// The GPU calls back as it reaches the command, after the draws before it: here they are done.
+void __stdcall D3DDevice_InsertCallback(uint32_t Type, void(__cdecl *pCallback)(uint32_t), uint32_t Context)
+{
+    DTRACE("%u, %p, 0x%x", Type, pCallback, Context);
+    pb_flush();
+    if (pCallback) pCallback(Context);
+}
+
+uint32_t __stdcall D3DDevice_InsertFence()
+{
+    DTRACE("");
+    return D3D_SetFence(0);
+}
+void __stdcall D3DDevice_BlockOnFence(uint32_t Fence) { DTRACE("%u", Fence); }
+void __stdcall D3DDevice_KickPushBuffer()
+{
+    DTRACE("");
+    pb_flush();
+}
+void __stdcall D3D_KickOffAndWaitForIdle()
+{
+    DTRACE("");
+    pb_flush();
+}
+
+// The tiles only change how the GPU reaches memory; GetTile reads back what was set
+void __stdcall D3DDevice_SetTile(uint32_t Index, const uint32_t *pTile)
+{
+    DTRACE("%u, %p", Index, pTile);
+    if (Index >= 8) return;
+    uint32_t *t = (uint32_t *)(g_dev + DEV_TILES) + Index * 6;
+    if (pTile && pTile[1]) memcpy(t, pTile, 24);
+    else memset(t, 0, 24);
+}
+
+// Filters of the TV encoder
+void __stdcall D3DDevice_SetFlickerFilter(uint32_t Filter) { DTRACE("%u", Filter); }
+void __stdcall D3DDevice_SetSoftDisplayFilter(BOOL Enable) { DTRACE("%d", Enable); }
+
+// D3DDevice_CopyRects: the GPU's 2D copy. Between surfaces drawn into it is done on the host targets (the destination gets
+// one, which its texture headers then find); otherwise in Xbox memory.
+HRESULT __stdcall D3DDevice_CopyRects(Surface *pSource, const RECT *pSourceRects, uint32_t cRects, Surface *pDest, const POINT *pDestPoints)
+{
+    DTRACE("%p, %p, %u, %p, %p", pSource, pSourceRects, cRects, pDest, pDestPoints);
+    pb_flush();
+    uint32_t sw, sh, dw, dh;
+    surface_size(pSource, &sw, &sh);
+    surface_size(pDest, &dw, &dh);
+    RECT whole = {0, 0, (LONG)sw, (LONG)sh};
+    if (!pSourceRects || !cRects) cRects = 1;
+    auto it = g_rts.find(mem_key(pSource->Data, sw, sh));
+    static int logged;
+    if (logged++ < 8)
+        logf("[d3d] CopyRects %ux%u 0x%08x -> %ux%u 0x%08x, %u rects%s: %s", sw, sh, pSource->Data, dw, dh, pDest->Data, cRects,
+             pSourceRects ? "" : " (whole)", it != g_rts.end() && it->second.tex ? "host target" : "memory");
+    auto each = [&](auto &&copy) {
+        for (uint32_t i = 0; i < cRects; i++) {
+            RECT r = pSourceRects ? pSourceRects[i] : whole;
+            POINT p = pDestPoints ? pDestPoints[i] : POINT{r.left, r.top};
+            r.right = std::min<LONG>({r.right, (LONG)sw, r.left + (LONG)dw - p.x});
+            r.bottom = std::min<LONG>({r.bottom, (LONG)sh, r.top + (LONG)dh - p.y});
+            if (r.right > r.left && r.bottom > r.top) copy(r, p);
+        }
+    };
+    if (it != g_rts.end() && it->second.tex) {
+        HostRT &d = host_rt(pDest), &s = host_rt(pSource); // (the map keeps its elements in place)
+        ms_resolve(s);
+        ms_resolve(d);
+        IDirect3DSurface9 *from = nullptr, *to = nullptr;
+        if (d.tex && SUCCEEDED(s.tex->GetSurfaceLevel(0, &from)) && SUCCEEDED(d.tex->GetSurfaceLevel(0, &to))) {
+            host3d::end_scene();
+            each([&](const RECT &r, POINT p) {
+                auto at = [](LONG v, float k) { return (LONG)lroundf(v * k); };
+                RECT a = {at(r.left, s.sx), at(r.top, s.sy), at(r.right, s.sx), at(r.bottom, s.sy)};
+                RECT b = {at(p.x, d.sx), at(p.y, d.sy), at(p.x + r.right - r.left, d.sx), at(p.y + r.bottom - r.top, d.sy)};
+                bool same = a.right - a.left == b.right - b.left && a.bottom - a.top == b.bottom - b.top;
+                HRESULT hr = host3d::dev()->StretchRect(from, &a, to, &b, same ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+                if (FAILED(hr)) KNOTE_ONCE("CopyRects: StretchRect failed (0x%08lx)", (unsigned long)hr);
+            });
+            ms_tex_written(d);
+        }
+        if (from) from->Release();
+        if (to) to->Release();
+        g_owner[mem_key(pDest->Data, dw, dh)] = Owner::Color;
+        d.epoch++;
+        return D3D_OK;
+    }
+    const uint32_t sf = (pSource->Format >> FMT_FORMAT_SHIFT) & 0xFF, df = (pDest->Format >> FMT_FORMAT_SHIFT) & 0xFF;
+    const FormatInfo &fi = format_info(sf);
+    if (!fi.linear || !format_info(df).linear || fi.bpp != format_info(df).bpp) {
+        KNOTE_ONCE("CopyRects in memory between formats 0x%x and 0x%x: not done", sf, df);
+        return D3D_OK;
+    }
+    const uint32_t sp = (((pSource->Size >> SIZE_PITCH_SHIFT) & 0xFF) + 1) * 64, dp = (((pDest->Size >> SIZE_PITCH_SHIFT) & 0xFF) + 1) * 64;
+    each([&](const RECT &r, POINT p) {
+        for (LONG y = 0; y < r.bottom - r.top; y++)
+            memcpy((uint8_t *)phys_to_virt(pDest->Data) + (p.y + y) * dp + p.x * fi.bpp / 8,
+                   (const uint8_t *)phys_to_virt(pSource->Data) + (r.top + y) * sp + r.left * fi.bpp / 8, (r.right - r.left) * fi.bpp / 8);
+    });
+    if (pDest->Parent) texture_mark_dirty(pDest->Parent);
+    if (pDest == g_backbuffer) backbuffer_cpu_lock();
+    return D3D_OK;
+}
+
+// D3DDevice_PersistDisplay: the front buffer's picture kept in a surface the kernel remembers (AvSetSavedDataAddress), over
+// a Reset or the start of another program. Dead or Alive 2 Ultimate copies it into the new back buffer after it changes to
+// or from supersampling (0x2823F0: CopyRects, or its own loop in memory), so the picture stays until the next frame.
+HRESULT __stdcall D3DDevice_PersistDisplay()
+{
+    DTRACE("");
+    static Surface *kept;
+    if (!g_frontbuffer) return 0x80004005; // E_FAIL, as the library without a picture
+    if (!kept) kept = make_surface(g_width, g_height, XFMT_LIN_A8R8G8B8);
+    D3DDevice_CopyRects(g_frontbuffer, nullptr, 0, kept, nullptr);
+    HostRT &h = host_rt(kept);
+    IDirect3DTexture9 *small_rt = scratch_rt(g_width, g_height);
+    IDirect3DSurface9 *from = nullptr, *to = nullptr, *sys = cpu_rt_sys(g_width, g_height);
+    D3DLOCKED_RECT lr;
+    if (h.tex && small_rt && sys && SUCCEEDED(h.tex->GetSurfaceLevel(0, &from)) && SUCCEEDED(small_rt->GetSurfaceLevel(0, &to)) &&
+        SUCCEEDED(host3d::dev()->StretchRect(from, nullptr, to, nullptr, D3DTEXF_LINEAR)) &&
+        SUCCEEDED(host3d::dev()->GetRenderTargetData(to, sys)) && SUCCEEDED(sys->LockRect(&lr, nullptr, D3DLOCK_READONLY))) {
+        const uint32_t pitch = (((kept->Size >> SIZE_PITCH_SHIFT) & 0xFF) + 1) * 64;
+        for (int y = 0; y < g_height; y++)
+            memcpy((uint8_t *)phys_to_virt(kept->Data) + y * pitch, (const uint8_t *)lr.pBits + y * lr.Pitch, g_width * 4);
+        sys->UnlockRect();
+    }
+    if (from) from->Release();
+    if (to) to->Release();
+    xk::AvSetSavedDataAddress(kept);
+    return D3D_OK;
+}
+
+// D3DDevice_SwitchTexture(Method, Data, Format): a stage's texture address and format pushed without the rest of
+// SetTexture, from one texture's header to another's of the same kind (Dead or Alive 2 Ultimate's particles and flames,
+// stage 3: 0x81BC0). It lasts until the stage's next SetTexture. The caches here go by header, so each texture seen this
+// way gets one.
+void __stdcall D3DDevice_SwitchTexture(uint32_t Method, uint32_t Data, uint32_t Format)
+{
+    DTRACE("0x%x, 0x%x, 0x%x", Method, Data, Format);
+    const uint32_t reg = Method & 0x1FFC, stage = (reg - 0x1B00) / 0x40;
+    if (reg < 0x1B00 || stage >= 4 || (reg & 0x3F)) {
+        KNOTE_ONCE("SwitchTexture: method 0x%x is not a stage's texture address", Method);
+        return;
+    }
+    pb_flush();
+    static std::unordered_map<uint64_t, PixelContainer *> made;
+    PixelContainer *&h = made[(uint64_t)Data << 32 | Format];
+    if (!h) {
+        h = new PixelContainer();
+        h->Common = 1 | (RTYPE_TEXTURE << COMMON_TYPE_SHIFT);
+        h->Data = Data;
+        h->Format = Format;
+    }
+    if (g_st.textures[stage] && g_st.textures[stage] != h) h->Size = ((PixelContainer *)g_st.textures[stage])->Size; // a linear texture's
+    g_st.textures[stage] = h;
+}
+
+// Register -96..95, as D3D8 counts them; the library's copy (and the HLE's) starts at -96
+void __stdcall D3DDevice_GetVertexShaderConstant(int32_t Register, void *pConstantData, uint32_t ConstantCount)
+{
+    DTRACE("%d, %p, %u", Register, pConstantData, ConstantCount);
+    if (Register < -96 || Register + (int)ConstantCount > 96) return;
+    memcpy(pConstantData, g_st.vs_constants[Register + 96], ConstantCount * 16);
+}
+
+void __stdcall D3DDevice_GetVertexShader(uint32_t *pHandle)
+{
+    DTRACE("%p", pHandle);
+    *pHandle = g_st.vertex_shader;
+}
+void __stdcall D3DDevice_GetPixelShader(uint32_t *pHandle)
+{
+    DTRACE("%p", pHandle);
+    *pHandle = g_st.pixel_shader;
+}
+Resource *__stdcall D3DDevice_GetTexture2(uint32_t Stage)
+{
+    DTRACE("%u", Stage);
+    Resource *t = Stage < 4 ? g_st.textures[Stage] : nullptr;
+    if (t) t->Common++;
+    return t;
+}
+void __stdcall D3DDevice_GetMaterial(D3DMATERIAL9 *pMaterial)
+{
+    DTRACE("%p", pMaterial);
+    *pMaterial = g_material;
+}
+
 // The vblank / swap callbacks: BLACK and Ninja Gaiden Black write the device fields inline (LTCG); the bundled
 // programs (plain D3D8) call the setters. The vblank thread and Swap call what the fields hold.
 void __stdcall D3DDevice_SetVerticalBlankCallback(void *cb)
@@ -3639,6 +3932,25 @@ static const Hle kTable[] = {
     H(0x00000000, D3DDevice_SetVerticalBlankCallback, "s", false), // not called by BLACK (bundled programs)
     H(0x00000000, D3DDevice_SetSwapCallback, "s", false),         // not called by BLACK (bundled programs)
     H(0x00000000, D3DDevice_GetBackBuffer2, "s", true),          // not called by BLACK (bundled programs)
+    // Dead or Alive Ultimate only (DOA_ONLY in tools/gen_aux_tables.py)
+    H(0x00000000, D3DDevice_Reset, "s", true),
+    H(0x00000000, D3DDevice_BeginVisibilityTest, "", false),
+    H(0x00000000, D3DDevice_InsertCallback, "s s s", false),
+    H(0x00000000, D3DDevice_InsertFence, "", true),
+    H(0x00000000, D3DDevice_BlockOnFence, "s", false),
+    H(0x00000000, D3DDevice_KickPushBuffer, "", false),
+    H(0x00000000, D3D_KickOffAndWaitForIdle, "", false),
+    H(0x00000000, D3DDevice_SetTile, "s s", false),
+    H(0x00000000, D3DDevice_SetFlickerFilter, "s", false),
+    H(0x00000000, D3DDevice_SetSoftDisplayFilter, "s", false),
+    H(0x00000000, D3DDevice_GetVertexShader, "s", false),
+    H(0x00000000, D3DDevice_GetPixelShader, "s", false),
+    H(0x00000000, D3DDevice_GetTexture2, "s", true),
+    H(0x00000000, D3DDevice_GetMaterial, "s", false),
+    H(0x00000000, D3DDevice_CopyRects, "s s s s s", true),
+    H(0x00000000, D3DDevice_PersistDisplay, "", true),
+    H(0x00000000, D3DDevice_SwitchTexture, "ecx edx s", false),
+    H(0x00000000, D3DDevice_GetVertexShaderConstant, "s s s", false),
     H(0x0026a420, D3DDevice_SetRenderTarget, "s s", true),
     H(0x0026aa60, D3DDevice_GetRenderTarget2, "", true),
     H(0x0026aaa0, D3DDevice_GetDepthStencilSurface2, "", true),

@@ -358,6 +358,24 @@ static const Hle kAuxDeviceDOA2[] = {
     {0x00347920u, "D3DDevice_Clear", (void *)&D3DDevice_Clear, "s s s s s s", true},
     {0x0034af80u, "D3DDevice_Swap", (void *)&D3DDevice_Swap, "s", true},
     {0x00344a50u, "D3DDevice_GetBackBuffer2", (void *)&D3DDevice_GetBackBuffer2, "s", true},
+    {0x00344720u, "D3DDevice_Reset", (void *)&D3DDevice_Reset, "s", true},
+    {0x003457c0u, "D3DDevice_BeginVisibilityTest", (void *)&D3DDevice_BeginVisibilityTest, "", false},
+    {0x00349e10u, "D3DDevice_InsertCallback", (void *)&D3DDevice_InsertCallback, "s s s", false},
+    {0x003445f0u, "D3DDevice_InsertFence", (void *)&D3DDevice_InsertFence, "", true},
+    {0x00344430u, "D3DDevice_BlockOnFence", (void *)&D3DDevice_BlockOnFence, "s", false},
+    {0x00344440u, "D3DDevice_KickPushBuffer", (void *)&D3DDevice_KickPushBuffer, "", false},
+    {0x0034a370u, "D3D_KickOffAndWaitForIdle", (void *)&D3D_KickOffAndWaitForIdle, "", false},
+    {0x003459e0u, "D3DDevice_SetTile", (void *)&D3DDevice_SetTile, "s s", false},
+    {0x00344540u, "D3DDevice_SetFlickerFilter", (void *)&D3DDevice_SetFlickerFilter, "s", false},
+    {0x00344590u, "D3DDevice_SetSoftDisplayFilter", (void *)&D3DDevice_SetSoftDisplayFilter, "s", false},
+    {0x00348dc0u, "D3DDevice_GetVertexShader", (void *)&D3DDevice_GetVertexShader, "s", false},
+    {0x00349500u, "D3DDevice_GetPixelShader", (void *)&D3DDevice_GetPixelShader, "s", false},
+    {0x00345460u, "D3DDevice_GetTexture2", (void *)&D3DDevice_GetTexture2, "s", true},
+    {0x003443d0u, "D3DDevice_GetMaterial", (void *)&D3DDevice_GetMaterial, "s", false},
+    {0x00344aa0u, "D3DDevice_CopyRects", (void *)&D3DDevice_CopyRects, "s s s s s", true},
+    {0x00345d70u, "D3DDevice_PersistDisplay", (void *)&D3DDevice_PersistDisplay, "", true},
+    {0x003443f0u, "D3DDevice_SwitchTexture", (void *)&D3DDevice_SwitchTexture, "ecx edx s", false},
+    {0x00348ef0u, "D3DDevice_GetVertexShaderConstant", (void *)&D3DDevice_GetVertexShaderConstant, "s s s", false},
     {0x003447d0u, "D3DDevice_SetRenderTarget", (void *)&D3DDevice_SetRenderTarget, "s s", true},
     {0x00344dd0u, "D3DDevice_GetRenderTarget2", (void *)&D3DDevice_GetRenderTarget2, "", true},
     {0x00344df0u, "D3DDevice_GetDepthStencilSurface2", (void *)&D3DDevice_GetDepthStencilSurface2, "", true},
@@ -390,9 +408,19 @@ static const Hle kAuxDeviceDOA2[] = {
     {0x00349720u, "D3DDevice_SetPixelShaderConstant", (void *)&D3DDevice_SetPixelShaderConstant, "s s s", false},
     {0x00349fa0u, "D3D_SetFence", (void *)&D3D_SetFence, "s", true},
     {0x0034a060u, "D3D_BlockOnTime", (void *)&D3D_BlockOnTime, "s s", false},
+    {0x00344420u, "D3D_KickOffAndWaitForIdle", (void *)&D3D_KickOffAndWaitForIdle, "", false}, // jmp thunk to 0x0034a370
     {0x0034a450u, "D3D_SetPushBufferSize", nullptr, "", false}, // plain code: runs natively
     {0x00347fa0u, "D3DResource_Register", nullptr, "", false}, // plain code: runs natively
     {0x00347f10u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
+    {0x00344360u, "D3DDevice_GetViewport", nullptr, "", false}, // plain code: runs natively
+    {0x00344450u, "D3DDevice_GetVisibilityTestResult", nullptr, "", false}, // plain code: runs natively
+    {0x003444f0u, "D3DDevice_GetTile", nullptr, "", false}, // plain code: runs natively
+    {0x00345700u, "D3DDevice_SetIndices", nullptr, "", false}, // plain code: runs natively
+    {0x00348040u, "D3DBaseTexture_GetLevelCount", nullptr, "", false}, // plain code: runs natively
+    {0x003499f0u, "D3D_AllocContiguousMemory", nullptr, "", false}, // plain code: runs natively
+    {0x00349a30u, "FUN_00349a30", nullptr, "", false}, // plain code: runs natively
+    {0x00344600u, "FUN_00344600", nullptr, "", false}, // plain code: runs natively
+    {0x00344530u, "FUN_00344530", nullptr, "", false}, // plain code: runs natively
     {0x0034b130u, "FUN_0034b130", nullptr, "", false}, // only sets registers and returns: runs natively
     {0x00363621u, "FUN_00363621", nullptr, "", false}, // only sets registers and returns: runs natively
     {0x0036363cu, "IDirectSoundBuffer_Unlock", nullptr, "", false}, // only sets registers and returns: runs natively
@@ -416,6 +444,24 @@ static const Hle kAuxDeviceDOA1[] = {
     {0x00163090u, "D3DDevice_SetVerticalBlankCallback", (void *)&D3DDevice_SetVerticalBlankCallback, "s", false},
     {0x001630b0u, "D3DDevice_SetSwapCallback", (void *)&D3DDevice_SetSwapCallback, "s", false},
     {0x00163e60u, "D3DDevice_GetBackBuffer2", (void *)&D3DDevice_GetBackBuffer2, "s", true},
+    {0x00163a10u, "D3DDevice_Reset", (void *)&D3DDevice_Reset, "s", true},
+    {0x00164fb0u, "D3DDevice_BeginVisibilityTest", (void *)&D3DDevice_BeginVisibilityTest, "", false},
+    {0x0016b1e0u, "D3DDevice_InsertCallback", (void *)&D3DDevice_InsertCallback, "s s s", false},
+    {0x001633d0u, "D3DDevice_InsertFence", (void *)&D3DDevice_InsertFence, "", true},
+    {0x00163000u, "D3DDevice_BlockOnFence", (void *)&D3DDevice_BlockOnFence, "s", false},
+    {0x00163010u, "D3DDevice_KickPushBuffer", (void *)&D3DDevice_KickPushBuffer, "", false},
+    {0x0016b7c0u, "D3D_KickOffAndWaitForIdle", (void *)&D3D_KickOffAndWaitForIdle, "", false},
+    {0x001654a0u, "D3DDevice_SetTile", (void *)&D3DDevice_SetTile, "s s", false},
+    {0x00163260u, "D3DDevice_SetFlickerFilter", (void *)&D3DDevice_SetFlickerFilter, "s", false},
+    {0x001632b0u, "D3DDevice_SetSoftDisplayFilter", (void *)&D3DDevice_SetSoftDisplayFilter, "s", false},
+    {0x001671d0u, "D3DDevice_GetVertexShader", (void *)&D3DDevice_GetVertexShader, "s", false},
+    {0x0016a260u, "D3DDevice_GetPixelShader", (void *)&D3DDevice_GetPixelShader, "s", false},
+    {0x00164c10u, "D3DDevice_GetTexture2", (void *)&D3DDevice_GetTexture2, "s", true},
+    {0x00162e40u, "D3DDevice_GetMaterial", (void *)&D3DDevice_GetMaterial, "s", false},
+    {0x00164250u, "D3DDevice_CopyRects", (void *)&D3DDevice_CopyRects, "s s s s s", true},
+    {0x00165a40u, "D3DDevice_PersistDisplay", (void *)&D3DDevice_PersistDisplay, "", true},
+    {0x00162f40u, "D3DDevice_SwitchTexture", (void *)&D3DDevice_SwitchTexture, "ecx edx s", false},
+    {0x00167470u, "D3DDevice_GetVertexShaderConstant", (void *)&D3DDevice_GetVertexShaderConstant, "s s s", false},
     {0x00163ac0u, "D3DDevice_SetRenderTarget", (void *)&D3DDevice_SetRenderTarget, "s s", true},
     {0x00164580u, "D3DDevice_GetRenderTarget2", (void *)&D3DDevice_GetRenderTarget2, "", true},
     {0x001645a0u, "D3DDevice_GetDepthStencilSurface2", (void *)&D3DDevice_GetDepthStencilSurface2, "", true},
@@ -453,6 +499,7 @@ static const Hle kAuxDeviceDOA1[] = {
     {0x0016b1c0u, "D3DDevice_IsFencePending", (void *)&D3DDevice_IsFencePending, "s", true},
     {0x0016b4b0u, "D3D_BlockOnTime", (void *)&D3D_BlockOnTime, "s s", false},
     {0x00160650u, "D3DDevice_AddRef", (void *)&D3DDevice_AddRef, "", true}, // jmp thunk to 0x00162f90
+    {0x00162ff0u, "D3D_KickOffAndWaitForIdle", (void *)&D3D_KickOffAndWaitForIdle, "", false}, // jmp thunk to 0x0016b7c0
     {0x00168c80u, "D3D_SetPushBufferSize", nullptr, "", false}, // plain code: runs natively
     {0x00160a40u, "D3DResource_Register", nullptr, "", false}, // plain code: runs natively
     {0x00160900u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively

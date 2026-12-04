@@ -18,10 +18,14 @@
 
 #include <windows.h>
 
+#include <cstring>
+
 namespace {
 
 uint32_t g_fiber_tls_index_addr; // the dword XAPI's fiber code indexes the TLS array with (0x45E84C in x2.1)
 uint32_t g_tls_array_fs_off;     // what fs:[4] was remapped to (xthread.cpp): the TLS array pointer
+uint32_t g_current_off;          // where XAPI's thread data holds the current fiber: +8 in Ninja Gaiden's, +0xC in Dead or
+                                 // Alive Ultimate's (the linker's order of XAPI's thread variables), read from the code
 
 thread_local bool t_saved;
 thread_local void *t_saved_base, *t_saved_limit;
@@ -61,7 +65,8 @@ __declspec(naked) void __stdcall switch_to_fiber(void * /*pFiber*/)
         push ebx
         push dword ptr fs:[0]
         mov edx, [ecx + edx * 4]
-        mov ecx, [edx + 8]
+        add edx, g_current_off
+        mov ecx, [edx]
         mov [ecx + 0xC], esp
         push eax
         push edx
@@ -71,7 +76,7 @@ __declspec(naked) void __stdcall switch_to_fiber(void * /*pFiber*/)
         pop edx
         pop eax
         mov esp, [eax + 0xC]
-        mov [edx + 8], eax
+        mov [edx], eax
         pop dword ptr fs:[0]
         pop ebx
         pop edi
@@ -95,12 +100,22 @@ bool install_fiber_switch(const BuildProfile &profile)
              at[0], at[1], at[2]);
         return false;
     }
+    // mov ecx, [edx + off] at +0x1F; mov [edx + off], eax at +0x2B
+    uint32_t load_off, store_off;
+    memcpy(&load_off, at + 0x21, 4);
+    memcpy(&store_off, at + 0x2D, 4);
+    if (at[0x1F] != 0x8B || at[0x20] != 0x8A || at[0x2B] != 0x89 || at[0x2C] != 0x82 || load_off != store_off || load_off > 0x100) {
+        logf("fiber: SwitchToFiber at 0x%08x keeps the current fiber in a way not known here, not replaced", profile.switch_to_fiber);
+        return false;
+    }
+    g_current_off = load_off;
     DWORD old;
     VirtualProtect(at, 8, PAGE_EXECUTE_READWRITE, &old);
     at[0] = 0xE9;
     int32_t rel = (int32_t)((uintptr_t)&switch_to_fiber - (uintptr_t)(at + 5));
     memcpy(at + 1, &rel, 4);
     VirtualProtect(at, 8, old, &old);
-    logf("fiber: SwitchToFiber at 0x%08x replaced (TEB stack bounds follow the fiber stacks)", profile.switch_to_fiber);
+    logf("fiber: SwitchToFiber at 0x%08x replaced (TEB stack bounds follow the fiber stacks; current fiber at +0x%x)", profile.switch_to_fiber,
+         g_current_off);
     return true;
 }
