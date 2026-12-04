@@ -81,7 +81,7 @@ void destroy(Resource *r)
     }
     for (int i = 0; i < 4; i++)
         if (g_st.textures[i] == r) return; // still bound: keep it (released resources are rare)
-    if (r->Data) xk::MmFreeContiguousMemory(phys_to_virt(r->Data));
+    if (r->Data && type != RTYPE_INDEXBUFFER) xk::MmFreeContiguousMemory(phys_to_virt(r->Data)); // indices follow their header
     xk::ExFreePool(r);
 }
 
@@ -149,6 +149,28 @@ Resource *__stdcall D3DDevice_CreateVertexBuffer2(uint32_t Length)
     vb->Data = xk::MmGetPhysicalAddress(alloc_data(Length));
     DTRACE("%u) -> %p (", Length, vb);
     return vb;
+}
+
+// 0x160320 in Doa1.xbe: header and indices in one block of ordinary memory, Data the indices' address as it is
+Resource *__stdcall D3DDevice_CreateIndexBuffer2(uint32_t Length)
+{
+    auto *ib = (Resource *)xk::ExAllocatePoolWithTag(sizeof(Resource) + Length, 'BIX');
+    ib->Common = 1 | (RTYPE_INDEXBUFFER << COMMON_TYPE_SHIFT) | COMMON_D3DCREATED;
+    ib->Data = (uint32_t)(uintptr_t)(ib + 1);
+    ib->Lock = 0;
+    DTRACE("%u) -> %p (", Length, ib);
+    return ib;
+}
+
+// 0x160530: Size 0..3 = 256, 128, 64, 32 colours, kept in the header's two top bits
+Resource *__stdcall D3DDevice_CreatePalette2(uint32_t Size)
+{
+    auto *pal = (Resource *)xk::ExAllocatePoolWithTag(sizeof(Resource), 'laPX');
+    pal->Common = 1 | (RTYPE_PALETTE << COMMON_TYPE_SHIFT) | COMMON_D3DCREATED | Size << 30;
+    pal->Data = xk::MmGetPhysicalAddress(alloc_data(1024u >> (Size & 3)));
+    pal->Lock = 0;
+    DTRACE("%u) -> %p (", Size, pal);
+    return pal;
 }
 
 void *__stdcall D3DVertexBuffer_Lock2(Resource *pVB, uint32_t Flags)
@@ -303,6 +325,8 @@ static const Hle kTable[] = {
     H(0x0026c6d0, D3DDevice_CreateTexture2, "s s s s s s s", true),
     H(0x00269b30, D3D_CreateSurface2, "s s s s", true),
     H(0x0026c1e0, D3DDevice_CreateVertexBuffer2, "s", true),
+    H(0x00000000, D3DDevice_CreateIndexBuffer2, "s", true), // Dead or Alive 1 Ultimate, with the next
+    H(0x00000000, D3DDevice_CreatePalette2, "s", true),
     H(0x0026c230, D3DVertexBuffer_Lock2, "s s", true),
     H(0x0026c2c0, D3DPalette_Lock2, "s s", true),
     H(0x0026c470, D3DResource_AddRef, "s", true),

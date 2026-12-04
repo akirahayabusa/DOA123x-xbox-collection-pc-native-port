@@ -30,6 +30,8 @@ namespace xk {
 
 // --- data exports ---
 uint8_t ExEventObjectType[64];
+uint8_t ExMutantObjectType[64], ExSemaphoreObjectType[64], ExTimerObjectType[64];
+uint32_t KeTimeIncrement = 10000; // 1 ms in 100 ns units
 uint8_t IoFileObjectType[64];
 uint8_t PsThreadObjectType[64];
 uint32_t HalDiskCachePartitionCount = 3;
@@ -552,6 +554,23 @@ BOOLEAN __stdcall KeSynchronizeExecution(XKINTERRUPT *Interrupt, void *Synchroni
 }
 
 // --- time, FPU ---
+
+uint64_t __stdcall KeQueryInterruptTime() // 100 ns units since the start
+{
+    return GetTickCount64() * 10000;
+}
+
+uint32_t __stdcall RtlCompareMemory(const uint8_t *Source1, const uint8_t *Source2, uint32_t Length) // the bytes that are equal, from the start
+{
+    uint32_t i = 0;
+    while (i < Length && Source1[i] == Source2[i]) i++;
+    return i;
+}
+
+void __stdcall RtlFillMemoryUlong(uint32_t *Destination, uint32_t Length, uint32_t Pattern)
+{
+    for (uint32_t i = 0; i < Length / 4; i++) Destination[i] = Pattern;
+}
 
 void __stdcall KeQuerySystemTime(LARGE_INTEGER *CurrentTime)
 {

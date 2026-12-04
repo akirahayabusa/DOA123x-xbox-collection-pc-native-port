@@ -22,6 +22,7 @@ uint32_t g_callback_fn;
 constexpr uint32_t M_BREAK_VERTEX_BUFFER_CACHE = 0x1710;
 constexpr uint32_t M_SET_BEGIN_END = 0x17FC;
 constexpr uint32_t M_INLINE_ARRAY = 0x1818;
+constexpr uint32_t M_VERTEX4F = 0x1518; // the position, 4 floats (D3DVSDE_VERTEX: register -1 of SetVertexData4f)
 constexpr uint32_t M_VERTEX_DATA2F = 0x1880; // 16 attributes x 2 floats
 constexpr uint32_t M_VERTEX_DATA2S = 0x1900; // 16 x 1 dword (2 shorts)
 constexpr uint32_t M_VERTEX_DATA4UB = 0x1940; // 16 x 1 dword
@@ -59,6 +60,12 @@ void method(uint32_t m, uint32_t v)
         memcpy(&f, &v, 4);
         g_attr[a][c] = f;
         if (c == 3) set_attr(a, g_attr[a][0], g_attr[a][1], g_attr[a][2], g_attr[a][3]);
+        return;
+    }
+    if (m >= M_VERTEX4F && m < M_VERTEX4F + 16) {
+        uint32_t c = (m - M_VERTEX4F) / 4;
+        memcpy(&g_attr[0][c], &v, 4);
+        if (c == 3) set_attr(0, g_attr[0][0], g_attr[0][1], g_attr[0][2], g_attr[0][3]);
         return;
     }
     if (m >= M_VERTEX_DATA2F && m < M_VERTEX_DATA2F + 16 * 8) {

@@ -372,6 +372,8 @@ static const Hle kAuxDeviceDOA2[] = {
     {0x00349500u, "D3DDevice_GetPixelShader", (void *)&D3DDevice_GetPixelShader, "s", false},
     {0x00345460u, "D3DDevice_GetTexture2", (void *)&D3DDevice_GetTexture2, "s", true},
     {0x00345640u, "D3DDevice_GetPalette2", (void *)&D3DDevice_GetPalette2, "s", true},
+    {0x0034a310u, "D3DDevice_MakeSpace", (void *)&D3DDevice_MakeSpace, "", true},
+    {0x003486f0u, "D3DDevice_Begin", (void *)&D3DDevice_Begin, "s", false},
     {0x003443d0u, "D3DDevice_GetMaterial", (void *)&D3DDevice_GetMaterial, "s", false},
     {0x00344aa0u, "D3DDevice_CopyRects", (void *)&D3DDevice_CopyRects, "s s s s s", true},
     {0x00345d70u, "D3DDevice_PersistDisplay", (void *)&D3DDevice_PersistDisplay, "", true},
@@ -461,6 +463,8 @@ static const Hle kAuxDeviceDOA1[] = {
     {0x001671d0u, "D3DDevice_GetVertexShader", (void *)&D3DDevice_GetVertexShader, "s", false},
     {0x0016a260u, "D3DDevice_GetPixelShader", (void *)&D3DDevice_GetPixelShader, "s", false},
     {0x00164c10u, "D3DDevice_GetTexture2", (void *)&D3DDevice_GetTexture2, "s", true},
+    {0x0016b760u, "D3DDevice_MakeSpace", (void *)&D3DDevice_MakeSpace, "", true},
+    {0x00166a90u, "D3DDevice_Begin", (void *)&D3DDevice_Begin, "s", false},
     {0x00162e40u, "D3DDevice_GetMaterial", (void *)&D3DDevice_GetMaterial, "s", false},
     {0x00164250u, "D3DDevice_CopyRects", (void *)&D3DDevice_CopyRects, "s s s s s", true},
     {0x00165a40u, "D3DDevice_PersistDisplay", (void *)&D3DDevice_PersistDisplay, "", true},
@@ -507,6 +511,18 @@ static const Hle kAuxDeviceDOA1[] = {
     {0x00168c80u, "D3D_SetPushBufferSize", nullptr, "", false}, // plain code: runs natively
     {0x00160a40u, "D3DResource_Register", nullptr, "", false}, // plain code: runs natively
     {0x00160900u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
+    {0x00162a90u, "FUN_00162a90", nullptr, "", false}, // plain code: runs natively
+    {0x00162aa0u, "D3DDevice_GetDeviceCaps", nullptr, "", false}, // plain code: runs natively
+    {0x00162ac0u, "D3DDevice_GetCreationParameters", nullptr, "", false}, // plain code: runs natively
+    {0x00164eb0u, "D3DDevice_SetIndices", nullptr, "", false}, // plain code: runs natively
+    {0x001683c0u, "FUN_001683c0", nullptr, "", false}, // plain code: runs natively
+    {0x0016ac30u, "D3D_AllocContiguousMemory", nullptr, "", false}, // plain code: runs natively
+    {0x0016ac70u, "FUN_0016ac70", nullptr, "", false}, // plain code: runs natively
+    {0x00166900u, "D3DDevice_SetVertexData4f", nullptr, "", false}, // plain code: runs natively
+    {0x00166a40u, "D3DDevice_SetVertexDataColor", nullptr, "", false}, // plain code: runs natively
+    {0x001ab135u, "IDirectSound_GetTime", nullptr, "", false}, // plain code: runs natively
+    {0x001a9453u, "CDirectSound_GetTime", nullptr, "", false}, // plain code: runs natively
+    {0x00223c51u, "FUN_00223c51", nullptr, "", false}, // plain code: runs natively
     {0x00160360u, "FUN_00160360", nullptr, "", false}, // only sets registers and returns: runs natively
     {0x00160370u, "FUN_00160370", nullptr, "", false}, // only sets registers and returns: runs natively
     {0x001603f0u, "FUN_001603f0", nullptr, "", false}, // only sets registers and returns: runs natively

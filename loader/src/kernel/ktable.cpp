@@ -70,6 +70,29 @@ const KExport kExports[] = {
     V(355, XePublicKeyData),
     F(358, HalIsResetOrShutdownPending, 0),
     STUB(359, IoMarkIrpMustComplete, 1),
+    // --- Dead or Alive 1 Ultimate's, all from XAPI functions linked into it that none of its code calls ---
+    V(22, ExMutantObjectType),
+    V(30, ExSemaphoreObjectType),
+    V(31, ExTimerObjectType),
+    STUB(35, FscGetCacheSize, 0),
+    STUB(76, IoQueryVolumeInformation, 5),
+    F(125, KeQueryInterruptTime, 0),
+    V(157, KeTimeIncrement),
+    STUB(185, NtCancelTimer, 2),
+    STUB(191, NtCreateIoCompletion, 4),
+    STUB(194, NtCreateTimer, 3),
+    STUB(204, NtProtectVirtualMemory, 4),
+    STUB(206, NtQueueApcThread, 5),
+    STUB(220, NtReadFileScatter, 8),
+    STUB(223, NtRemoveIoCompletion, 5),
+    STUB(227, NtSetIoCompletion, 5),
+    STUB(229, NtSetTimerEx, 8),
+    STUB(230, NtSignalAndWaitForSingleObjectEx, 5),
+    STUB(232, NtUserIoApcDispatcher, 3),
+    STUB(237, NtWriteFileGather, 8),
+    STUB(243, ObOpenObjectByName, 4),
+    F(268, RtlCompareMemory, 3),
+    F(285, RtlFillMemoryUlong, 3),
     // --- BLACK's imports ---
     F(1, AvGetSavedDataAddress, 0),
     F(2, AvSendTVEncoderOption, 4),
@@ -343,7 +366,7 @@ static void point_xapi_at_console_key(const Xbe &xbe, uint32_t slot)
     logf("kernel: %d XboxHDKey reads outside XONLINE / XNET use the saves' console key (online play does not change it)", n);
 }
 
-// XNetGetTitleXnAddr as Dead or Alive 2 Ultimate's saves ask it (FUN_00021280): it takes the console's MAC address from the
+// XNetGetTitleXnAddr as Dead or Alive 2 Ultimate's saves ask it (FUN_00021280) and 1's (FUN_000A4760): it takes the console's MAC address from the
 // XNADDR (+10), mixes it into the key of its profiles (ups.dat; writing 0x21590, reading 0x216E0) and does not look at the
 // result. The library fills the address in with or without a network (0x384097), but here XNetStartup reports no network,
 // and without one it writes nothing: the key was what lay on the stack, another one at the next start, and every profile

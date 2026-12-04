@@ -273,6 +273,7 @@ static const Hle kAuxDsoundDOA1[] = {
     {0x001ab531u, "DirectSoundDoWork", (void *)&DirectSoundDoWork, "", false},
     {0x001ab04du, "IDirectSound_GetSpeakerConfig", (void *)&IDirectSound_GetSpeakerConfig, "s s", true},
     {0x001ab069u, "IDirectSound_DownloadEffectsImage", (void *)&IDirectSound_DownloadEffectsImage, "s s s s s", true},
+    {0x001ab55au, "XAudioDownloadEffectsImage", (void *)&XAudioDownloadEffectsImage, "s s s s", true},
     {0x001ab090u, "IDirectSound_GetEffectData", (void *)&IDirectSound_GetEffectData, "s s s s s", true},
     {0x001ab0b7u, "IDirectSound_SetEffectData", (void *)&IDirectSound_SetEffectData, "s s s s s s", true},
     {0x001ab0e1u, "IDirectSound_CommitEffectData", (void *)&IDirectSound_Simple1, "s", true},

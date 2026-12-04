@@ -115,7 +115,10 @@ static const Hle kAuxResourcesDOA2[] = {
 };
 static const Hle kAuxResourcesDOA1[] = {
     {0x00168310u, "D3DDevice_CreateTexture2", (void *)&D3DDevice_CreateTexture2, "s s s s s s s", true},
+    {0x00168610u, "D3D_CreateSurface2", (void *)&D3D_CreateSurface2, "s s s s", true},
     {0x00160450u, "D3DDevice_CreateVertexBuffer2", (void *)&D3DDevice_CreateVertexBuffer2, "s", true},
+    {0x00160320u, "D3DDevice_CreateIndexBuffer2", (void *)&D3DDevice_CreateIndexBuffer2, "s", true},
+    {0x00160530u, "D3DDevice_CreatePalette2", (void *)&D3DDevice_CreatePalette2, "s", true},
     {0x001604a0u, "D3DVertexBuffer_Lock2", (void *)&D3DVertexBuffer_Lock2, "s s", true},
     {0x00160590u, "D3DPalette_Lock2", (void *)&D3DPalette_Lock2, "s s", true},
     {0x00160870u, "D3DResource_AddRef", (void *)&D3DResource_AddRef, "s", true},

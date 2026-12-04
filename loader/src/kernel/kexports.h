@@ -29,6 +29,9 @@ void __stdcall KeInitializeInterrupt(XKINTERRUPT *Interrupt, void *ServiceRoutin
                                      uint8_t Irql, uint32_t InterruptMode, BOOLEAN ShareVector);
 BOOLEAN __stdcall KeSynchronizeExecution(XKINTERRUPT *Interrupt, void *SynchronizeRoutine, void *SynchronizeContext);
 void __stdcall KeQuerySystemTime(LARGE_INTEGER *CurrentTime);
+uint64_t __stdcall KeQueryInterruptTime();
+uint32_t __stdcall RtlCompareMemory(const uint8_t *Source1, const uint8_t *Source2, uint32_t Length);
+void __stdcall RtlFillMemoryUlong(uint32_t *Destination, uint32_t Length, uint32_t Pattern);
 NTSTATUS __stdcall KeSaveFloatingPointState(void *FloatSave);
 NTSTATUS __stdcall KeRestoreFloatingPointState(void *FloatSave);
 NTSTATUS __stdcall XeLoadSection(void *Section);
@@ -169,6 +172,8 @@ void __stdcall RtlTimeToTimeFields(LARGE_INTEGER *Time, void *TimeFields);
 
 // Data exports (k_misc.cpp)
 extern uint8_t ExEventObjectType[64];
+extern uint8_t ExMutantObjectType[64], ExSemaphoreObjectType[64], ExTimerObjectType[64];
+extern uint32_t KeTimeIncrement;
 extern uint8_t IoFileObjectType[64];
 extern uint8_t PsThreadObjectType[64];
 extern uint32_t HalDiskCachePartitionCount;

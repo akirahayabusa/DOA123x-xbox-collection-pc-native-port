@@ -13,6 +13,7 @@
 #include "build_profile.h"
 #include "d3d/dispatch.h"
 #include "kernel/kexports.h"
+#include "xbe.h"
 #include "xthread.h"
 
 #include <algorithm>
@@ -1207,6 +1208,24 @@ int reverb_bin_from_image(const uint8_t *img, uint32_t size)
     return bin;
 }
 
+HRESULT __stdcall IDirectSound_DownloadEffectsImage(Object *pThis, void *pvImage, uint32_t size, void *pImageLoc, void **ppDesc);
+
+// XAudioDownloadEffectsImage (0x1AB55A in Doa1.xbe): the image from a section of the XBE (flag 1; Dead or Alive 1 Ultimate:
+// its "dspimage") or from a file, then DownloadEffectsImage
+HRESULT __stdcall XAudioDownloadEffectsImage(const char *pszImageName, void *pImageLoc, uint32_t dwFlags, void **ppImageDesc)
+{
+    STRACE("%s, %p, 0x%x, %p", pszImageName, pImageLoc, dwFlags, ppImageDesc);
+    const XbeSection *s = (dwFlags & 1) ? running_xbe_section(pszImageName) : nullptr;
+    if (!s || xk::XeLoadSection((void *)(uintptr_t)s->header_va) < 0) {
+        logf("[dsound] XAudioDownloadEffectsImage('%s', flags 0x%x): %s", pszImageName, dwFlags,
+             (dwFlags & 1) ? "no such section" : "from a file: not done");
+        return (HRESULT)0x80070002; // ERROR_FILE_NOT_FOUND
+    }
+    HRESULT hr = IDirectSound_DownloadEffectsImage(nullptr, (void *)(uintptr_t)s->vaddr, s->vsize, pImageLoc, ppImageDesc);
+    xk::XeUnloadSection((void *)(uintptr_t)s->header_va);
+    return hr;
+}
+
 // The DSP effects image the game downloads. The descriptor it gets back is read for effect state
 // pointers, so hand out a zeroed descriptor whose maps all point at scratch memory.
 HRESULT __stdcall IDirectSound_DownloadEffectsImage(Object *pThis, void *pvImage, uint32_t size, void *pImageLoc, void **ppDesc)
@@ -1632,6 +1651,7 @@ static const xd3d::Hle kTable[] = {
     H(0x00219877, DirectSoundDoWork, "", false),
     H(0x002195e3, IDirectSound_GetSpeakerConfig, "s s", true),
     H(0x002195ff, IDirectSound_DownloadEffectsImage, "s s s s s", true),
+    H(0x00000000, XAudioDownloadEffectsImage, "s s s s", true),
     H(0x00219626, IDirectSound_GetEffectData, "s s s s s", true),
     H(0x0021964d, IDirectSound_SetEffectData, "s s s s s s", true),
     HN(0x00219677, "IDirectSound_CommitEffectData", IDirectSound_Simple1, "s", true),

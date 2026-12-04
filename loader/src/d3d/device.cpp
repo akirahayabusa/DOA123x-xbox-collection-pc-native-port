@@ -25,6 +25,7 @@
 #include "d3d/state.h"
 #include "d3d/vshader.h"
 #include "kernel/kexports.h"
+#include "settings.h"
 #include "xthread.h"
 
 #include <d3dcompiler.h>
@@ -1716,6 +1717,14 @@ HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, u
          pp->FullScreen_RefreshRateInHz, pp->FullScreen_PresentationInterval);
     g_width = pp->BackBufferWidth ? pp->BackBufferWidth : 640;
     g_height = pp->BackBufferHeight ? pp->BackBufferHeight : 480;
+    // Dead or Alive 1 Ultimate is a 4:3 game: it asks for no widescreen picture (D3DPRESENTFLAG_WIDESCREEN, 0x10) whatever
+    // the console is set to, where 2 asks for one on a widescreen console. Shown as 16:9 its picture was stretched. The
+    // setting itself stays for the other game (marked as given on the command line: not written to black.ini).
+    if (running_doa() && g_cfg.widescreen && !(pp->Flags & 0x10)) {
+        logf("[d3d] the game asks for a 4:3 picture");
+        g_cfg.widescreen = false;
+        settings_mark_cli("widescreen");
+    }
     // The window and the host back buffer are the screen-sized output; the game renders into host render
     // targets at Xbox size x render scale, filtered into the back buffer at Swap.
     if (!host3d::open_window(g_cfg.window_w, g_cfg.window_h, g_cfg.widescreen ? g_cfg.aspect_w : 4, g_cfg.widescreen ? g_cfg.aspect_h : 3))
@@ -1902,6 +1911,26 @@ void __stdcall D3DDevice_EndPush(uint32_t *pPush)
     DTRACE("%p", pPush);
     dev_field<uint32_t *>(DEV_PUT) = pPush;
     pb_flush();
+}
+
+// Dead or Alive 1 Ultimate draws with Begin / SetVertexData4f / SetVertexDataColor / End: the two in the middle run
+// natively (they write NV097 methods at the device's put pointer and call MakeSpace past the threshold), this one writes
+// SET_BEGIN_END as the library's does (0x166A90 in Doa1.xbe; the state it sends first is the host draw's here).
+uint32_t *__stdcall D3DDevice_MakeSpace()
+{
+    DTRACE("");
+    pb_flush();
+    pb_reset();
+    return dev_field<uint32_t *>(DEV_PUT);
+}
+
+void __stdcall D3DDevice_Begin(uint32_t PrimitiveType)
+{
+    DTRACE("%u", PrimitiveType);
+    uint32_t *put = D3DDevice_BeginPush(2);
+    put[0] = 0x000417FC;
+    put[1] = PrimitiveType;
+    dev_field<uint32_t *>(DEV_PUT) = put + 2;
 }
 
 void __stdcall D3DDevice_End()
@@ -3954,6 +3983,8 @@ static const Hle kTable[] = {
     H(0x00000000, D3DDevice_GetPixelShader, "s", false),
     H(0x00000000, D3DDevice_GetTexture2, "s", true),
     H(0x00000000, D3DDevice_GetPalette2, "s", true),
+    H(0x00000000, D3DDevice_MakeSpace, "", true),
+    H(0x00000000, D3DDevice_Begin, "s", false),
     H(0x00000000, D3DDevice_GetMaterial, "s", false),
     H(0x00000000, D3DDevice_CopyRects, "s s s s s", true),
     H(0x00000000, D3DDevice_PersistDisplay, "", true),

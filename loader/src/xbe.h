@@ -78,3 +78,5 @@ public:
 
     void print_info(const char *(*kernel_name)(uint32_t ordinal)) const;
 };
+
+const XbeSection *running_xbe_section(const char *name); // main.cpp: of the program being run; nullptr: none of that name

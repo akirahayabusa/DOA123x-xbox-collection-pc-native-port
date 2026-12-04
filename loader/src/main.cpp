@@ -653,6 +653,8 @@ void pin_to_one_cpu()
 
 } // namespace
 
+const XbeSection *running_xbe_section(const char *name) { return g_xbe.section_named(name); }
+
 void request_exit(int code, const char *why)
 {
     int expected = -1;

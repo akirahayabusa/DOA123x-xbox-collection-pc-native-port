@@ -349,6 +349,7 @@ inline const BuildProfile kProfileDoa1 = {
     {{0x2B2280, 0x2B228C}, {0x2B2290, 0x2B22D0}, {0x2B22D4, 0x2B22EC}},
     {"D3D", "DSOUND", "XPP", nullptr},
     0x0022265C, 0x000ADB02, 0x0096FA28, kDoa1Qpc, 1, 0x000ADB82, "DOA1", L"Dead or Alive 1 Ultimate",
+    false, nullptr, 0, nullptr, 0x000A4786, // the two games share their profiles
 };
 inline const BuildProfile kProfileDoaBoot = {
     "DEAD OR ALIVE ULTIMATE: default.xbe (starts DOA2.xbe or Doa1.xbe)",

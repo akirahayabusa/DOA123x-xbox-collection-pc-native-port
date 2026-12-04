@@ -33,10 +33,14 @@ DOA_ONLY = {'D3DDevice_Reset', 'D3DDevice_BeginVisibilityTest', 'D3DDevice_Inser
             'D3DDevice_BlockOnFence', 'D3DDevice_KickPushBuffer', 'D3D_KickOffAndWaitForIdle', 'D3DDevice_SetTile',
             'D3DDevice_SetFlickerFilter', 'D3DDevice_SetSoftDisplayFilter', 'D3DDevice_GetVertexShader',
             'D3DDevice_GetPixelShader', 'D3DDevice_GetTexture2', 'D3DDevice_GetPalette2', 'D3DDevice_GetMaterial', 'D3DDevice_CopyRects',
-            'D3DDevice_PersistDisplay', 'D3DDevice_SwitchTexture', 'D3DDevice_GetVertexShaderConstant'}
+            'D3DDevice_PersistDisplay', 'D3DDevice_SwitchTexture', 'D3DDevice_GetVertexShaderConstant',
+            'D3DDevice_MakeSpace', 'D3DDevice_Begin', 'D3DDevice_CreateIndexBuffer2', 'D3DDevice_CreatePalette2',
+            'XAudioDownloadEffectsImage'}
 # functions XbSymbolDatabase does not know, named from the code: GetPalette2 returns the device's palette of a stage
-# (+0xF98, which SetPalette writes) with a reference added
-NAMED = {'DOA2': {0x00345640: ('D3D8', 'D3DDevice_GetPalette2', 1)}}
+# (+0xF98, which SetPalette writes) with a reference added; CreateSurface2 (width, height, usage, format) makes a surface
+# with data of its own (type word 0x81050001)
+NAMED = {'DOA2': {0x00345640: ('D3D8', 'D3DDevice_GetPalette2', 1)},
+         'DOA1': {0x00168610: ('D3D8', 'D3D_CreateSurface2', 4)}}
 NOT_DOA = {'PersistDisplay'}  # they have their own (D3DDevice_PersistDisplay)
 # where each XBE is, relative to the work dir (default: ../game/x21/<name>.xbe). NG04TU: Ninja Gaiden (2004) title
 # update 1.06.04 (TDATA/54430003/$u/default.xbe), the main program the Hurricane Packs need; NG04DISC: its disc program
@@ -85,7 +89,11 @@ NATIVE_FUNCS = {'NG04DL': [0x000404D0, 0x00040440, 0x0004C620, 0x0004C660, 0x000
                          # XPP: XMUPortFromDriveLetterA and XMUSlotFromDriveLetterA (arithmetic on the letter; asked for each
                          # save, U: too) and a read of a device type's state (the voice communicators': none)
                          0x003B986F, 0x003B988E, 0x003B98D2],
-                'DOA1': [0x00168C80, 0x00160A40, 0x00160900],
+                # DOA1: the first three as above; GetDirect3D, GetDeviceCaps and GetCreationParameters (constants and a device
+                # flag), SetIndices, GetLevelCount, the contiguous memory functions, SetVertexData4f and SetVertexDataColor
+                # (methods at the put pointer), DirectSound's GetTime (the kernel's) and what it calls, XPP's device state
+                'DOA1': [0x00168C80, 0x00160A40, 0x00160900, 0x00162A90, 0x00162AA0, 0x00162AC0, 0x00164EB0, 0x001683C0,
+                         0x0016AC30, 0x0016AC70, 0x00166900, 0x00166A40, 0x001AB135, 0x001A9453, 0x00223C51],
                 # the dashboard's Xbox Live part: the same functions of the same D3D library (matched by name and bytes)
                 'XOD': [0x000EBEF0, 0x000EBE60, 0x000EBFA0, 0x000EBFE0, 0x000E8FE0, 0x000EA4F0, 0x000E7EA0,
                         0x0014C793]}
