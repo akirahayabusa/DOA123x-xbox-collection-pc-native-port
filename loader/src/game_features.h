@@ -12,6 +12,7 @@
 bool running_game(Game g);
 bool running_program(Program p);
 bool running_unknown(); // no profile: a program the port does not know
+bool running_doa();     // Dead or Alive Ultimate: either game
 
 // The title menu's EXIT GAME row: each game's own way (ngb_exitmenu.cpp, ng04_exitmenu.cpp)
 enum class ExitMenu : uint8_t { None, Ngb, Ng04 };

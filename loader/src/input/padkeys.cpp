@@ -1,5 +1,6 @@
 #include "input/padkeys.h"
 
+#include "game_features.h"
 #include "input/bindings.h"
 
 #include <windows.h>
@@ -22,7 +23,20 @@ const uint16_t kDefaults[kInputs][2] = {
     {'T', 0}, {'G', 0}, {'F', 0}, {'H', 0},
     {'W', 0}, {'S', 0}, {'A', 0}, {'D', 0}, {VK_UP, 0}, {VK_DOWN, 0}, {VK_LEFT, 0}, {VK_RIGHT, 0}};
 
+// Dead or Alive Ultimate, players 1 and 2 (the user, 2026-12-04: W S A D and the arrow keys). They press the D-pad,
+// which a fighting game reads without a dead zone. Player 1's buttons are under the right hand, in the pad's places
+// (J K over L I: X Y A B); player 2's are the number pad's, with keys beside Enter for keyboards that have none.
+const uint16_t kPlayerDefaults[2][kInputs][2] = {
+    {{'L', 0}, {'I', 0}, {'J', 0}, {'K', 0}, {'H', 0}, {'N', 0}, {'U', 0}, {'O', 0},
+     {VK_RETURN, 'B'}, {VK_BACK, 'V'}, {0, 0}, {0, 0},
+     {'W', 0}, {'S', 0}, {'A', 0}, {'D', 0}},
+    {{VK_NUMPAD3, VK_OEM_2}, {VK_NUMPAD5, VK_OEM_1}, {VK_NUMPAD1, VK_OEM_COMMA}, {VK_NUMPAD2, VK_OEM_PERIOD},
+     {VK_NUMPAD7, 0}, {VK_NUMPAD8, 0}, {VK_NUMPAD4, VK_OEM_4}, {VK_NUMPAD6, VK_OEM_6},
+     {VK_ADD, VK_OEM_7}, {VK_SUBTRACT, 0}, {0, 0}, {0, 0},
+     {VK_UP, 0}, {VK_DOWN, 0}, {VK_LEFT, 0}, {VK_RIGHT, 0}}};
+
 uint16_t g_keys[kInputs][2];
+uint16_t g_player_keys[2][kInputs][2];
 int g_map[kButtons]; // the PC pad button each game button comes from (kA..kRThumb); its own by default
 bool g_ready;
 
@@ -31,6 +45,7 @@ void ensure_defaults()
     if (g_ready) return;
     g_ready = true;
     memcpy(g_keys, kDefaults, sizeof g_keys);
+    memcpy(g_player_keys, kPlayerDefaults, sizeof g_player_keys);
     for (int i = 0; i < kButtons; i++) g_map[i] = i;
 }
 
@@ -58,12 +73,40 @@ void press_button(Pad &p, int b, bool down, uint8_t analog = 255)
     else p.buttons &= (uint16_t)~kBits[b - kStart];
 }
 
-bool held(int input)
+bool held(const uint16_t (&keys)[2])
 {
-    for (uint16_t k : g_keys[input])
+    for (uint16_t k : keys)
         if (k && (GetAsyncKeyState(k) & 0x8000)) return true;
     return false;
 }
+
+void remap(Pad &pad) // the PC pad's buttons: game button i reads PC button g_map[i]
+{
+    Pad pc = pad;
+    for (int i = 0; i < kButtons; i++)
+        if (g_map[i] != i) press_button(pad, i, button_down(pc, g_map[i]), b_value(pc, g_map[i]));
+}
+
+void press_keys(Pad &pad, const uint16_t (&keys)[kInputs][2])
+{
+    // a button, trigger or D-pad direction pressed; a stick pushed fully to that side (opposite keys cancel)
+    for (int i = 0; i < kButtons; i++)
+        if (held(keys[i])) press_button(pad, i, true);
+    static const uint16_t kDpad[4] = {0x1, 0x2, 0x4, 0x8}; // up down left right
+    for (int i = 0; i < 4; i++)
+        if (held(keys[kDUp + i])) pad.buttons |= kDpad[i];
+    auto stick = [](int16_t &v, bool neg, bool pos) {
+        if (neg != pos) v = pos ? 32767 : -32768;
+    };
+    stick(pad.lx, held(keys[kLLeft]), held(keys[kLRight]));
+    stick(pad.ly, held(keys[kLDown]), held(keys[kLUp]));
+    stick(pad.rx, held(keys[kRLeft]), held(keys[kRRight]));
+    stick(pad.ry, held(keys[kRDown]), held(keys[kRUp]));
+}
+
+// The keys count: the game window has focus, and no Windows shortcut is being pressed (Alt+Tab, Alt+Enter: Tab and Enter
+// would press Back and A)
+bool keys_live(bool focus) { return focus && !(GetAsyncKeyState(VK_MENU) & 0x8000); }
 
 } // namespace
 
@@ -72,13 +115,15 @@ const char *ini_name(int input) { return input >= 0 && input < kInputs ? kIni[in
 bool load_ini(const char *key, const char *value)
 {
     ensure_defaults();
-    if (!strncmp(key, "kb_", 3)) {
-        int i = input_named(key + 3);
-        if (i < 0) return true; // a kb_ line this build does not know
+    const int player = !strncmp(key, "kp1_", 4) ? 0 : !strncmp(key, "kp2_", 4) ? 1 : -1;
+    if (player >= 0 || !strncmp(key, "kb_", 3)) {
+        int i = input_named(key + (player >= 0 ? 4 : 3));
+        if (i < 0) return true; // a line this build does not know
+        uint16_t *keys = player >= 0 ? g_player_keys[player][i] : g_keys[i];
         std::string v = value;
         size_t comma = v.find(',');
-        g_keys[i][0] = bindings::key_from_ini(v.substr(0, comma));
-        g_keys[i][1] = comma == std::string::npos ? 0 : bindings::key_from_ini(v.substr(comma + 1));
+        keys[0] = bindings::key_from_ini(v.substr(0, comma));
+        keys[1] = comma == std::string::npos ? 0 : bindings::key_from_ini(v.substr(comma + 1));
         return true;
     }
     if (!strncmp(key, "padmap_", 7)) {
@@ -92,10 +137,17 @@ bool load_ini(const char *key, const char *value)
 void save_ini(FILE *f)
 {
     ensure_defaults();
-    for (int i = 0; i < kInputs; i++) {
-        std::string v = bindings::key_ini(g_keys[i][0]);
-        if (g_keys[i][1]) v += "," + bindings::key_ini(g_keys[i][1]);
-        fprintf(f, "kb_%s = %s\n", kIni[i], v.c_str());
+    auto save = [&](const char *prefix, const uint16_t (&keys)[kInputs][2]) {
+        for (int i = 0; i < kInputs; i++) {
+            std::string v = bindings::key_ini(keys[i][0]);
+            if (keys[i][1]) v += "," + bindings::key_ini(keys[i][1]);
+            fprintf(f, "%s%s = %s\n", prefix, kIni[i], v.c_str());
+        }
+    };
+    save("kb_", g_keys);
+    if (running_doa()) { // only there: the other games' files stay as they were
+        save("kp1_", g_player_keys[0]);
+        save("kp2_", g_player_keys[1]);
     }
     for (int i = 0; i < kButtons; i++)
         if (g_map[i] != i) fprintf(f, "padmap_%s = %s\n", kIni[i], kIni[g_map[i]]);
@@ -104,25 +156,25 @@ void save_ini(FILE *f)
 void apply(Pad &pad, bool focus)
 {
     ensure_defaults();
-    // the PC pad's buttons remapped: game button i reads PC button g_map[i]
-    Pad pc = pad;
-    for (int i = 0; i < kButtons; i++)
-        if (g_map[i] != i) press_button(pad, i, button_down(pc, g_map[i]), b_value(pc, g_map[i]));
-    // Alt held: a Windows shortcut (Alt+Tab, Alt+Enter), not play: Tab and Enter would press Back and A
-    if (!focus || (GetAsyncKeyState(VK_MENU) & 0x8000)) return;
-    // keys: a button, trigger or D-pad direction pressed; a stick pushed fully to that side (opposite keys cancel)
-    for (int i = 0; i < kButtons; i++)
-        if (held(i)) press_button(pad, i, true);
-    static const uint16_t kDpad[4] = {0x1, 0x2, 0x4, 0x8}; // up down left right
-    for (int i = 0; i < 4; i++)
-        if (held(kDUp + i)) pad.buttons |= kDpad[i];
-    auto stick = [](int16_t &v, bool neg, bool pos) {
-        if (neg != pos) v = pos ? 32767 : -32768;
-    };
-    stick(pad.lx, held(kLLeft), held(kLRight));
-    stick(pad.ly, held(kLDown), held(kLUp));
-    stick(pad.rx, held(kRLeft), held(kRRight));
-    stick(pad.ry, held(kRDown), held(kRUp));
+    remap(pad);
+    if (keys_live(focus)) press_keys(pad, g_keys);
+}
+
+void apply_player(int player, Pad &pad, bool focus)
+{
+    ensure_defaults();
+    remap(pad);
+    if (player < 0 || player > 1 || !keys_live(focus)) return;
+    Pad keys = {};
+    press_keys(keys, g_player_keys[player]);
+    // left with right, or up with down, is neither: a D-pad cannot press both
+    if ((keys.buttons & 0x3) == 0x3) keys.buttons &= ~0x3;
+    if ((keys.buttons & 0xC) == 0xC) keys.buttons &= ~0xC;
+    pad.buttons |= keys.buttons;
+    for (int i = 0; i < 8; i++)
+        if (keys.analog[i]) pad.analog[i] = keys.analog[i];
+    if (keys.lx || keys.ly) pad.lx = keys.lx, pad.ly = keys.ly;
+    if (keys.rx || keys.ry) pad.rx = keys.rx, pad.ry = keys.ry;
 }
 
 } // namespace padkeys

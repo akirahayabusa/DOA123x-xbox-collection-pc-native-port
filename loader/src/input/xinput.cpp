@@ -16,6 +16,7 @@
 #include "d3d/perfhud.h"
 #include "input/bindings.h"
 #include "input/padkeys.h"
+#include "input/ports.h"
 #include "input/mouse.h"
 #include "input/mouselook.h"
 #include "input/movies.h"
@@ -87,7 +88,7 @@ std::atomic<uint32_t> g_pc_present{0};               // bit i: XInput slot i has
 // players' 2.2.28-t2 logs show it set by the game and never sent, while weaker speeds went out: a player found that
 // box kicks stopped rumbling with 2.2.16.
 constexpr uint64_t kNoSpeeds = ~0ull;
-std::atomic<uint64_t> g_pc_motors{kNoSpeeds};
+std::atomic<uint64_t> g_pc_motors[4] = {kNoSpeeds, kNoSpeeds, kNoSpeeds, kNoSpeeds}; // by XInput slot
 HANDLE g_input_wake;                                 // set when the speeds change
 
 uint32_t probe_slots(uint32_t present)
@@ -108,7 +109,7 @@ DWORD WINAPI xinput_thread(void *)
         if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
     }
     ULONGLONG probed = GetTickCount64();
-    uint64_t sent = kNoSpeeds;
+    uint64_t sent[4] = {kNoSpeeds, kNoSpeeds, kNoSpeeds, kNoSpeeds};
     uint32_t sent_to = 0;
     for (;;) {
         // asleep until the speeds change or the next probe is due
@@ -124,14 +125,15 @@ DWORD WINAPI xinput_thread(void *)
             }
             probed = now;
         }
-        uint64_t m = g_pc_motors.load();
         uint32_t present = g_pc_present.load();
-        if (g_pc_set && m != kNoSpeeds && (m != sent || (present & ~sent_to))) { // a change, or a pad that has not had it
+        sent_to &= present;
+        for (DWORD i = 0; g_pc_set && i < 4; i++) { // a change, or a pad that has not had it
+            uint64_t m = g_pc_motors[i].load();
+            if (!(present & (1u << i)) || m == kNoSpeeds || (m == sent[i] && (sent_to & (1u << i)))) continue;
             PcVibration v = {(WORD)(m >> 16), (WORD)m};
-            for (DWORD i = 0; i < 4; i++)
-                if (present & (1u << i)) g_pc_set(i, &v); // Xbox port 0 = every PC pad
-            sent = m;
-            sent_to = present;
+            g_pc_set(i, &v);
+            sent[i] = m;
+            sent_to |= 1u << i;
         }
     }
 }
@@ -428,17 +430,22 @@ void read_press_file(uint32_t now_ms)
     CloseHandle(h);
 }
 
-void apply_presses(XGamepad &g)
+// "p2:a" .. "p4:a": a press on that player's port; without it player 1's
+void apply_presses(XGamepad &g, uint32_t port = 0)
 {
     parse_presses();
-    g_script_mx = g_script_my = 0;
     uint32_t f = g_frame_count;
     if (!g_first_poll_ms) g_first_poll_ms = GetTickCount64();
     uint32_t ms = (uint32_t)(GetTickCount64() - g_first_poll_ms);
-    read_press_file(ms);
+    if (port == 0) { // once a frame
+        g_script_mx = g_script_my = 0;
+        read_press_file(ms);
+    }
     for (const Press &p : g_presses) {
         if (p.timed ? (ms < p.frame || ms >= p.frame + p.hold_ms) : (f < p.frame || f >= p.frame + 10)) continue;
-        const std::string &b = p.button;
+        const bool named = p.button.size() > 3 && p.button[0] == 'p' && p.button[1] >= '1' && p.button[1] <= '4' && p.button[2] == ':';
+        if ((named ? (uint32_t)(p.button[1] - '1') : 0) != port) continue;
+        const std::string b = named ? p.button.substr(3) : p.button;
         if (b.size() > 3 && (b[0] == 'l' || b[0] == 'r') && (b[1] == 'x' || b[1] == 'y') && (b[2] == '+' || b[2] == '-')) {
             int16_t v = (int16_t)std::clamp(atoi(b.c_str() + 2) * 32767 / 100, -32767, 32767);
             int16_t &axis = b[0] == 'l' ? (b[1] == 'x' ? g.sThumbLX : g.sThumbLY) : (b[1] == 'x' ? g.sThumbRX : g.sThumbRY);
@@ -499,10 +506,77 @@ int mouse_look(bool live, int *raw_wheel)
     return wheel;
 }
 
+void add_xinput(XGamepad &g, const PcGamepad &p)
+{
+    g.wButtons |= p.wButtons & 0x00FF; // D-pad, START, BACK, thumb clicks map 1:1
+    if (p.wButtons & 0x1000) g.bAnalogButtons[0] = 255; // A
+    if (p.wButtons & 0x2000) g.bAnalogButtons[1] = 255; // B
+    if (p.wButtons & 0x4000) g.bAnalogButtons[2] = 255; // X
+    if (p.wButtons & 0x8000) g.bAnalogButtons[3] = 255; // Y
+    if (p.wButtons & 0x0200) g.bAnalogButtons[4] = 255; // BLACK = right shoulder
+    if (p.wButtons & 0x0100) g.bAnalogButtons[5] = 255; // WHITE = left shoulder
+    g.bAnalogButtons[6] = max8(g.bAnalogButtons[6], p.bLeftTrigger);
+    g.bAnalogButtons[7] = max8(g.bAnalogButtons[7], p.bRightTrigger);
+    merge_stick(g.sThumbLX, g.sThumbLY, p.sThumbLX, p.sThumbLY);
+    merge_stick(g.sThumbRX, g.sThumbRY, p.sThumbRX, p.sThumbRY);
+}
+
+void add_sdl(XGamepad &g, const sdlpad::State &s) // DualShock, DualSense, Switch, DirectInput pads: already in XInput layout
+{
+    add_xinput(g, {s.buttons, s.lt, s.rt, s.lx, s.ly, s.rx, s.ry});
+}
+
+// Esc lets go of the mouse (a click in the window takes it back; input/mouse.h), and the mouse is not these programs'
+// input: its counts are dropped (they only added up before). Once a frame.
+void release_mouse(bool front)
+{
+    static bool esc_was;
+    const bool esc = front && (GetAsyncKeyState(VK_ESCAPE) & 0x8000);
+    if (esc && !esc_was) mouse::let_go();
+    esc_was = esc;
+    int dx, dy, wheel;
+    mouse::take(&dx, &dy, &wheel);
+}
+
+// Each player's own port (input/ports.h): Dead or Alive Ultimate
+bool own_ports() { return running_doa(); }
+
+void update_ports() { ports::update(g_pc_present.load() | sdlpad::present() << ports::kXInput, g_cfg.pad_ports); }
+
+void read_own_port(uint32_t port, XGamepad &g)
+{
+    memset(&g, 0, sizeof g);
+    if (port >= (uint32_t)ports::kPorts) return;
+    for (int s = 0; s < ports::kSources; s++) {
+        if (ports::port_of(s) != (int)port) continue;
+        if (s < ports::kXInput) {
+            PcState pc = {};
+            if (g_pc_get && g_pc_get(s, &pc) == ERROR_SUCCESS) add_xinput(g, pc.Gamepad);
+            else g_pc_present.fetch_and(~(1u << s)); // unplugged: back to the host thread's probing
+        } else {
+            sdlpad::State st;
+            if (sdlpad::read_slot(s - ports::kXInput, st)) add_sdl(g, st);
+        }
+    }
+    apply_presses(g, port);
+    padkeys::Pad p = {g.wButtons, {}, g.sThumbLX, g.sThumbLY, g.sThumbRX, g.sThumbRY};
+    memcpy(p.analog, g.bAnalogButtons, 8);
+    const bool front = GetForegroundWindow() == host3d::window();
+    padkeys::apply_player((int)port, p, front);
+    if (port == 0) release_mouse(front);
+    g.wButtons = p.buttons;
+    memcpy(g.bAnalogButtons, p.analog, 8);
+    g.sThumbLX = p.lx, g.sThumbLY = p.ly, g.sThumbRX = p.rx, g.sThumbRY = p.ry;
+    static XGamepad last[ports::kPorts];
+    if (g.wButtons != last[port].wButtons || memcmp(g.bAnalogButtons, last[port].bAnalogButtons, 8)) perfhud::input_changed();
+    last[port] = g;
+}
+
 // The game plays on Xbox port 0; every connected PC controller (any XInput user index) feeds it, so a
 // pad that Windows put on index 1-3 works without setup.
 void read_pad(uint32_t port, XGamepad &g)
 {
+    if (own_ports()) return read_own_port(port, g);
     memset(&g, 0, sizeof g);
     if (port != 0) return;
     static XGamepad last;
@@ -523,31 +597,10 @@ void read_pad(uint32_t port, XGamepad &g)
             g_pc_present.fetch_and(~(1u << i)); // unplugged: back to the host thread's probing
             continue;
         }
-        const PcGamepad &p = pc.Gamepad;
-        g.wButtons |= p.wButtons & 0x00FF; // D-pad, START, BACK, thumb clicks map 1:1
-        if (p.wButtons & 0x1000) g.bAnalogButtons[0] = 255; // A
-        if (p.wButtons & 0x2000) g.bAnalogButtons[1] = 255; // B
-        if (p.wButtons & 0x4000) g.bAnalogButtons[2] = 255; // X
-        if (p.wButtons & 0x8000) g.bAnalogButtons[3] = 255; // Y
-        if (p.wButtons & 0x0200) g.bAnalogButtons[4] = 255; // BLACK = right shoulder
-        if (p.wButtons & 0x0100) g.bAnalogButtons[5] = 255; // WHITE = left shoulder
-        g.bAnalogButtons[6] = max8(g.bAnalogButtons[6], p.bLeftTrigger);
-        g.bAnalogButtons[7] = max8(g.bAnalogButtons[7], p.bRightTrigger);
-        merge_stick(g.sThumbLX, g.sThumbLY, p.sThumbLX, p.sThumbLY);
-        merge_stick(g.sThumbRX, g.sThumbRY, p.sThumbRX, p.sThumbRY);
+        add_xinput(g, pc.Gamepad);
     }
     sdlpad::State s;
-    if (sdlpad::read(s)) { // DualShock, DualSense, Switch, DirectInput pads: already in XInput layout
-        g.wButtons |= s.buttons & 0x00FF;
-        for (int b = 0; b < 4; b++)
-            if (s.buttons & (0x1000 << b)) g.bAnalogButtons[b] = 255; // A B X Y
-        if (s.buttons & 0x0200) g.bAnalogButtons[4] = 255;            // BLACK = right shoulder
-        if (s.buttons & 0x0100) g.bAnalogButtons[5] = 255;            // WHITE = left shoulder
-        g.bAnalogButtons[6] = max8(g.bAnalogButtons[6], s.lt);
-        g.bAnalogButtons[7] = max8(g.bAnalogButtons[7], s.rt);
-        merge_stick(g.sThumbLX, g.sThumbLY, s.lx, s.ly);
-        merge_stick(g.sThumbRX, g.sThumbRY, s.rx, s.ry);
-    }
+    if (sdlpad::read(s)) add_sdl(g, s);
     apply_presses(g);
     // Mouse look, the key bindings and the movie skip read BLACK's game objects (binding table 0x2F3BD4, the
     // movie player at *0x2D45F0): BLACK only. Ninja Gaiden Black and its bundled programs: keys pressed into the pad
@@ -557,13 +610,7 @@ void read_pad(uint32_t port, XGamepad &g)
         memcpy(p.analog, g.bAnalogButtons, 8);
         const bool front = GetForegroundWindow() == host3d::window();
         padkeys::apply(p, front);
-        // Esc lets go of the mouse here too (a click in the window takes it back; input/mouse.h)
-        static bool esc_was;
-        const bool esc = front && (GetAsyncKeyState(VK_ESCAPE) & 0x8000);
-        if (esc && !esc_was) mouse::let_go();
-        esc_was = esc;
-        int dx, dy, wheel; // the mouse is not these programs' input: drop its counts (they only added up before)
-        mouse::take(&dx, &dy, &wheel);
+        release_mouse(front);
         g.wButtons = p.buttons;
         memcpy(g.bAnalogButtons, p.analog, 8);
         g.sThumbLX = p.lx, g.sThumbLY = p.ly, g.sThumbRX = p.rx, g.sThumbRY = p.ry;
@@ -595,6 +642,16 @@ BOOL __stdcall XGetDeviceChanges(void *DeviceType, uint32_t *pdwInsertions, uint
     *pdwInsertions = 0;
     *pdwRemovals = 0;
     bool gamepad = g_cfg.profile && DeviceType == (void *)(uintptr_t)g_cfg.profile->xdevice_type_gamepad; // XDEVICE_TYPE_GAMEPAD
+    if (gamepad && own_ports()) {
+        update_ports();
+        if (!ports::get_changes(pdwInsertions, pdwRemovals)) return FALSE;
+        logf("[input] controller ports: in 0x%x, out 0x%x, now 0x%x", *pdwInsertions, *pdwRemovals, ports::connected());
+        for (int s = 0; s < ports::kSources; s++)
+            if (ports::port_of(s) >= 0)
+                logf("[input]   %s pad %d is player %d", s < ports::kXInput ? "XInput" : "SDL", s < ports::kXInput ? s : s - ports::kXInput,
+                     ports::port_of(s) + 1);
+        return TRUE;
+    }
     if (gamepad && !g_reported_insertion) {
         g_reported_insertion = true;
         *pdwInsertions = 1;
@@ -610,6 +667,10 @@ uint32_t __stdcall XGetDevices(void *DeviceType)
 {
     DTRACE("%p", DeviceType);
     bool gamepad = g_cfg.profile && DeviceType == (void *)(uintptr_t)g_cfg.profile->xdevice_type_gamepad;
+    if (gamepad && own_ports()) {
+        update_ports();
+        return ports::get_devices();
+    }
     return gamepad ? 1u : 0u;
 }
 
@@ -645,6 +706,10 @@ uint32_t __stdcall XInputGetCapabilities(Device *h, uint8_t *pCapabilities)
 
 HANDLE __stdcall XInputOpen(void *DeviceType, uint32_t dwPort, uint32_t dwSlot, void *pPollingParameters)
 {
+    if (own_ports() && (dwPort >= 32 || !(ports::connected() >> dwPort & 1))) {
+        logf("[input] XInputOpen(port %u): no controller there", dwPort);
+        return nullptr;
+    }
     auto *d = new Device();
     d->magic = DEV_MAGIC;
     d->port = dwPort;
@@ -688,6 +753,7 @@ uint32_t __stdcall XInputGetState(Device *h, XState *pState)
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
     g_input_poll_qpc.store(now.QuadPart, std::memory_order_relaxed); // the frame's input age at its Present (device.cpp)
+    if (own_ports() && !(ports::connected() >> (h->port & 31) & 1)) return ERROR_DEVICE_NOT_CONNECTED; // unplugged
     XGamepad g;
     read_pad(h->port, g);
     if (memcmp(&g, &h->last, sizeof g)) {
@@ -709,9 +775,20 @@ uint32_t __stdcall XInputSetState(Device *h, uint8_t *pFeedback)
     PcVibration v = {*(uint16_t *)(pFeedback + 66), *(uint16_t *)(pFeedback + 68)};
     // The game sets the motors every frame; the host call costs ~0.4 ms per pad slot (11% of the frame time in
     // chapter 1, r119 perf), so a change only wakes xinput_thread, which sends it to the attached pads.
-    if (h->port == 0) {
+    if (own_ports()) {
+        const uint64_t m = (uint32_t)v.wLeftMotorSpeed << 16 | v.wRightMotorSpeed;
+        bool wake = false;
+        for (int s = 0; s < ports::kSources; s++) {
+            if (ports::port_of(s) != (int)h->port) continue;
+            if (s < ports::kXInput) wake |= g_pc_motors[s].exchange(m) != m;
+            else sdlpad::rumble_slot(s - ports::kXInput, v.wLeftMotorSpeed, v.wRightMotorSpeed);
+        }
+        if (wake && g_input_wake) SetEvent(g_input_wake);
+    } else if (h->port == 0) {
         uint32_t m = (uint32_t)v.wLeftMotorSpeed << 16 | v.wRightMotorSpeed;
-        if (g_pc_motors.exchange(m) != (uint64_t)m) {
+        bool changed = false;
+        for (auto &slot : g_pc_motors) changed |= slot.exchange(m) != (uint64_t)m; // port 0 is every PC pad
+        if (changed) {
             if (g_input_wake) SetEvent(g_input_wake);
             sdlpad::rumble(v.wLeftMotorSpeed, v.wRightMotorSpeed);
             static int logged; // the first changes, as evidence in the log

@@ -3,6 +3,7 @@
 // trigger, a D-pad direction or a stick fully to one side. black.ini: kb_<input> = Key[,Key] (two keys at most),
 // padmap_<input> = <input> (that game input comes from this button of the PC pad; absent = the same button).
 // BLACK keeps its own action bindings (input/bindings.cpp).
+// Dead or Alive Ultimate has two players on the one keyboard, each with a set of keys: kp1_<input> and kp2_<input>.
 #pragma once
 
 #include <cstdint>
@@ -31,5 +32,6 @@ struct Pad {
     int16_t lx, ly, rx, ry;
 };
 void apply(Pad &pad, bool focus);
+void apply_player(int player, Pad &pad, bool focus); // player 0 or 1: that player's keys, and the pad's buttons remapped
 
 } // namespace padkeys

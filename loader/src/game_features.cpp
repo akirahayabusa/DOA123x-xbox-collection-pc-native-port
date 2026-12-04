@@ -5,6 +5,7 @@
 bool running_game(Game g) { return g_cfg.profile && g_cfg.profile->game == g; }
 bool running_program(Program p) { return g_cfg.profile && g_cfg.profile->program == p; }
 bool running_unknown() { return !g_cfg.profile; }
+bool running_doa() { return running_game(Game::DeadOrAlive1) || running_game(Game::DeadOrAlive2); }
 
 // Every program the port knows, and what it gets:
 //

@@ -15,14 +15,17 @@ namespace sdlpad {
 namespace {
 
 std::mutex g_mu;
-State g_state; // under g_mu
-bool g_open;   // under g_mu: at least one SDL pad
-std::atomic<uint32_t> g_rumble; // low << 16 | high, from the game thread
+State g_state;         // under g_mu: all pads merged
+State g_slot[kSlots];  // under g_mu
+uint32_t g_present;    // under g_mu: the slots with a pad
+std::atomic<uint32_t> g_rumble[kSlots]; // low << 16 | high, from the game thread
 std::atomic<bool> g_started;
 
 struct Pad {
     SDL_JoystickID id;
     SDL_Gamepad *pad;
+    int slot;
+    uint32_t rumble_sent;
 };
 
 // SDL's own XInput driver marks its pads with 'x' in byte 14 of the GUID (SDL_CreateJoystickGUID's driver signature);
@@ -47,12 +50,17 @@ void scan(std::vector<Pad> &pads)
         bool known = false;
         for (const Pad &p : pads) known |= p.id == id;
         if (known || is_xinput(id)) continue;
+        uint32_t used = 0;
+        for (const Pad &p : pads) used |= 1u << p.slot;
+        int slot = 0;
+        while (slot < kSlots && (used >> slot & 1)) slot++;
+        if (slot == kSlots) continue;
         SDL_Gamepad *pad = SDL_OpenGamepad(id);
         if (!pad) {
             logf("[input] SDL gamepad %u: cannot open (%s)", (unsigned)id, SDL_GetError());
             continue;
         }
-        pads.push_back({id, pad});
+        pads.push_back({id, pad, slot, 0});
         const char *name = SDL_GetGamepadName(pad), *type = SDL_GetGamepadStringForType(SDL_GetGamepadType(pad));
         logf("[input] SDL gamepad %u: '%s' (%s, %04x:%04x)%s", (unsigned)id, name ? name : "?", type ? type : "unknown",
              SDL_GetGamepadVendor(pad), SDL_GetGamepadProduct(pad),
@@ -117,7 +125,6 @@ DWORD WINAPI pad_thread(void *)
          SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
     std::vector<Pad> pads;
     ULONGLONG next_scan = 0, rumble_ms = 0;
-    uint32_t rumble_sent = 0;
     for (;;) {
         SDL_UpdateGamepads();
         ULONGLONG now = GetTickCount64();
@@ -126,20 +133,28 @@ DWORD WINAPI pad_thread(void *)
             SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST); // nothing reads the queue
             next_scan = now + 500;
         }
-        State s = {};
-        for (const Pad &p : pads) read_pad(p.pad, s);
+        State s = {}, each[kSlots] = {};
+        uint32_t there = 0;
+        for (const Pad &p : pads) {
+            read_pad(p.pad, s);
+            read_pad(p.pad, each[p.slot]);
+            there |= 1u << p.slot;
+        }
         {
             std::lock_guard<std::mutex> lock(g_mu);
             g_state = s;
-            g_open = !pads.empty();
+            for (int i = 0; i < kSlots; i++) g_slot[i] = each[i];
+            g_present = there;
         }
         // the motors on a change, and again every second (each send runs for 2 s, so a held rumble does not stop)
-        uint32_t r = g_rumble.load();
-        if (!pads.empty() && (r != rumble_sent || now - rumble_ms > 1000)) {
-            for (const Pad &p : pads) SDL_RumbleGamepad(p.pad, (Uint16)(r >> 16), (Uint16)r, r ? 2000 : 0);
-            rumble_sent = r;
-            rumble_ms = now;
+        const bool again = now - rumble_ms > 1000;
+        for (Pad &p : pads) {
+            uint32_t r = g_rumble[p.slot].load();
+            if (r == p.rumble_sent && !again) continue;
+            SDL_RumbleGamepad(p.pad, (Uint16)(r >> 16), (Uint16)r, r ? 2000 : 0);
+            p.rumble_sent = r;
         }
+        if (again) rumble_ms = now;
         Sleep(pads.empty() ? 50 : 2);
     }
 }
@@ -156,9 +171,27 @@ bool read(State &s)
 {
     std::lock_guard<std::mutex> lock(g_mu);
     s = g_state;
-    return g_open;
+    return g_present != 0;
 }
 
-void rumble(uint16_t low, uint16_t high) { g_rumble = (uint32_t)low << 16 | high; }
+uint32_t present()
+{
+    std::lock_guard<std::mutex> lock(g_mu);
+    return g_present;
+}
+
+bool read_slot(int slot, State &s)
+{
+    std::lock_guard<std::mutex> lock(g_mu);
+    s = g_slot[slot];
+    return (g_present >> slot & 1) != 0;
+}
+
+void rumble_slot(int slot, uint16_t low, uint16_t high) { g_rumble[slot] = (uint32_t)low << 16 | high; }
+
+void rumble(uint16_t low, uint16_t high)
+{
+    for (int i = 0; i < kSlots; i++) rumble_slot(i, low, high);
+}
 
 } // namespace sdlpad

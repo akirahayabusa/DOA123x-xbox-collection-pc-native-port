@@ -59,6 +59,7 @@ add_library(blackrt SHARED
   src/input/autoaim.cpp
   src/input/bindings.cpp
   src/input/padkeys.cpp
+  src/input/ports.cpp
   src/input/mouse.cpp
   src/input/movies.cpp
   src/audio/ep_surround.cpp

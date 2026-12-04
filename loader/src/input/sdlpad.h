@@ -16,7 +16,13 @@ struct State {
 };
 
 void start();                          // once, when the game initializes its input (XInitDevices)
-bool read(State &s);                   // false while no SDL pad is open
-void rumble(uint16_t low, uint16_t high); // the game's motors (left = low frequency), passed on by the pad thread
+bool read(State &s);                   // all pads merged; false while no SDL pad is open
+void rumble(uint16_t low, uint16_t high); // every pad's motors (left = low frequency), passed on by the pad thread
+
+// One pad at a time (input/ports.h): a pad keeps its slot while it is plugged in
+constexpr int kSlots = 8;
+uint32_t present();                    // bit i: slot i has a pad
+bool read_slot(int slot, State &s);
+void rumble_slot(int slot, uint16_t low, uint16_t high);
 
 } // namespace sdlpad
