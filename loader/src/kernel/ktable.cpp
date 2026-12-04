@@ -1,5 +1,6 @@
 // Kernel export table: ordinal -> implementation, and the logging stub used for anything not implemented.
 #include "kernel/ktable.h"
+#include "build_profile.h"
 #include "game_features.h"
 
 #include "kernel/kexports.h"
@@ -340,6 +341,37 @@ static void point_xapi_at_console_key(const Xbe &xbe, uint32_t slot)
         }
     }
     logf("kernel: %d XboxHDKey reads outside XONLINE / XNET use the saves' console key (online play does not change it)", n);
+}
+
+// XNetGetTitleXnAddr as Dead or Alive 2 Ultimate's saves ask it (FUN_00021280): it takes the console's MAC address from the
+// XNADDR (+10), mixes it into the key of its profiles (ups.dat; writing 0x21590, reading 0x216E0) and does not look at the
+// result. The library fills the address in with or without a network (0x384097), but here XNetStartup reports no network,
+// and without one it writes nothing: the key was what lay on the stack, another one at the next start, and every profile
+// was "damaged" (run/r030_load). So the saves have an address of their own, as they have a key (above): the same whether
+// online play is on or not.
+static uint32_t __stdcall save_title_xnaddr(uint8_t *pxna)
+{
+    static const uint8_t mac[6] = {0x00, 0x50, 0xF2, 0x00, 0x00, 0x01}; // Microsoft's OUI, as Xbox consoles have; never change it
+    memset(pxna, 0, 36);
+    memcpy(pxna + 10, mac, 6);
+    return 1; // XNET_GET_XNADDR_NONE
+}
+
+bool install_save_console_id(const BuildProfile &profile)
+{
+    if (!profile.save_xnaddr_call) return true;
+    uint8_t *at = (uint8_t *)(uintptr_t)profile.save_xnaddr_call;
+    if (at[0] != 0xE8) {
+        logf("kernel: no call at 0x%08x, where the saves ask for the console's address", profile.save_xnaddr_call);
+        return false;
+    }
+    DWORD old;
+    VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old);
+    int32_t rel = (int32_t)((uintptr_t)&save_title_xnaddr - (uintptr_t)(at + 5));
+    memcpy(at + 1, &rel, 4);
+    VirtualProtect(at, 5, old, &old);
+    logf("kernel: the saves' console address (0x%08x) is the port's own, with or without online play", profile.save_xnaddr_call);
+    return true;
 }
 
 bool kernel_resolve_thunks(const Xbe &xbe)

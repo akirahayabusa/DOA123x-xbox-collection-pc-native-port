@@ -371,6 +371,7 @@ static const Hle kAuxDeviceDOA2[] = {
     {0x00348dc0u, "D3DDevice_GetVertexShader", (void *)&D3DDevice_GetVertexShader, "s", false},
     {0x00349500u, "D3DDevice_GetPixelShader", (void *)&D3DDevice_GetPixelShader, "s", false},
     {0x00345460u, "D3DDevice_GetTexture2", (void *)&D3DDevice_GetTexture2, "s", true},
+    {0x00345640u, "D3DDevice_GetPalette2", (void *)&D3DDevice_GetPalette2, "s", true},
     {0x003443d0u, "D3DDevice_GetMaterial", (void *)&D3DDevice_GetMaterial, "s", false},
     {0x00344aa0u, "D3DDevice_CopyRects", (void *)&D3DDevice_CopyRects, "s s s s s", true},
     {0x00345d70u, "D3DDevice_PersistDisplay", (void *)&D3DDevice_PersistDisplay, "", true},
@@ -421,6 +422,9 @@ static const Hle kAuxDeviceDOA2[] = {
     {0x00349a30u, "FUN_00349a30", nullptr, "", false}, // plain code: runs natively
     {0x00344600u, "FUN_00344600", nullptr, "", false}, // plain code: runs natively
     {0x00344530u, "FUN_00344530", nullptr, "", false}, // plain code: runs natively
+    {0x003b986fu, "XMUPortFromDriveLetterA", nullptr, "", false}, // plain code: runs natively
+    {0x003b988eu, "XMUSlotFromDriveLetterA", nullptr, "", false}, // plain code: runs natively
+    {0x003b98d2u, "FUN_003b98d2", nullptr, "", false}, // plain code: runs natively
     {0x0034b130u, "FUN_0034b130", nullptr, "", false}, // only sets registers and returns: runs natively
     {0x00363621u, "FUN_00363621", nullptr, "", false}, // only sets registers and returns: runs natively
     {0x0036363cu, "IDirectSoundBuffer_Unlock", nullptr, "", false}, // only sets registers and returns: runs natively

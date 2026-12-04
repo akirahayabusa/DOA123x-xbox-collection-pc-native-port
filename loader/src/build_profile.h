@@ -78,6 +78,8 @@ struct BuildProfile {
     const LoadMeter *load_meter = nullptr; // the engine's load meter (game_load.cpp); nullptr: none
     uint32_t aspect_const = 0;             // the game's 16/9 float (ngb_aspect.cpp: other widescreen shapes); 0: 16:9 only
     const Wide2D *wide2d = nullptr;        // its 2D that keeps the 16:9 shape when wider (draw.cpp); nullptr: none known
+    uint32_t save_xnaddr_call = 0;         // where it calls XNetGetTitleXnAddr for the MAC address its saves are encrypted
+                                           // with (kernel/ktable.cpp install_save_console_id); 0: none
 };
 
 // BLACK (Criterion, NTSC-U): numbers from black-pc NOTES.md.
@@ -337,6 +339,7 @@ inline const BuildProfile kProfileDoa2 = {
     {{0x497580, 0x49758C}, {0x497590, 0x4976B0}, {0x4976B4, 0x4976CC}},
     {"D3D", "DSOUND", "XPP", nullptr},
     0x003B845C, 0x002BB809, 0x00F2A4C0, kDoa2Qpc, 1, 0x002BAD6F, "DOA2", L"Dead or Alive 2 Ultimate",
+    false, nullptr, 0, nullptr, 0x0002129C,
 };
 inline const uint32_t kDoa1Qpc[] = {0x000ADB82};
 inline const BuildProfile kProfileDoa1 = {

@@ -3896,6 +3896,13 @@ Resource *__stdcall D3DDevice_GetTexture2(uint32_t Stage)
     if (t) t->Common++;
     return t;
 }
+Palette *__stdcall D3DDevice_GetPalette2(uint32_t Stage)
+{
+    DTRACE("%u", Stage);
+    Palette *p = Stage < 4 ? g_st.palettes[Stage] : nullptr;
+    if (p) p->Common++;
+    return p;
+}
 void __stdcall D3DDevice_GetMaterial(D3DMATERIAL9 *pMaterial)
 {
     DTRACE("%p", pMaterial);
@@ -3946,6 +3953,7 @@ static const Hle kTable[] = {
     H(0x00000000, D3DDevice_GetVertexShader, "s", false),
     H(0x00000000, D3DDevice_GetPixelShader, "s", false),
     H(0x00000000, D3DDevice_GetTexture2, "s", true),
+    H(0x00000000, D3DDevice_GetPalette2, "s", true),
     H(0x00000000, D3DDevice_GetMaterial, "s", false),
     H(0x00000000, D3DDevice_CopyRects, "s s s s s", true),
     H(0x00000000, D3DDevice_PersistDisplay, "", true),
