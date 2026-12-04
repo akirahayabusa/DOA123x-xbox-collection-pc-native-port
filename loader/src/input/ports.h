@@ -6,7 +6,9 @@
 // - The keyboard is two players' at once, with keys of their own (input/padkeys.h), on ports 0 and 1 beside their pads.
 //   So those two ports always have a controller; 2 and 3 have one while a pad is there.
 // - The game is told of changes as XAPI tells it (XGetDevices 0x3B9913, XGetDeviceChanges 0x3B9935 in DOA2.xbe).
-// Only the assignment is here, no device is read: the rules can be tested alone (tools/ports_test.cpp).
+// - black.ini pad_swap: the first pad is player 2 and the second player 1 (the launcher's "swap"); the keyboard's two stay.
+// Only the assignment is here, no device is read: the rules can be tested alone (tools/ports_test.cpp), and Dead or Alive's
+// launcher shows who is who with this same file.
 #pragma once
 
 #include <cstdint>
@@ -19,7 +21,7 @@ constexpr uint32_t kKeyboardPorts = 0x3;
 
 // The pads there now (bit = source): assigns and frees ports; not each: all are player 1's. Game thread, before the
 // functions below.
-void update(uint32_t present, bool each = true);
+void update(uint32_t present, bool each = true, bool swap = false);
 int port_of(int source);   // -1: none (no pad, or more than four); any thread
 uint32_t connected();      // ports with a controller
 

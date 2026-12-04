@@ -46,6 +46,8 @@ struct Config {
     std::wstring xbe_path;     // game\default.xbe
     std::wstring game_dir;     // directory holding default.xbe = \Device\CdRom0
     std::wstring port_dir;     // black.exe's folder: the port's own files (savedata, black.ini, black.log, cache, perf)
+    std::wstring cache_dir;    // --cache-dir D: the hard disk's cache partitions (3-5) and partition table there instead: games that
+                               // keep files of the same names in them can share the saves (Dead or Alive's launcher)
     std::wstring hdd_dir;      // host folder backing \Device\Harddisk0\PartitionN (default port_dir\savedata)
     std::wstring log_path;     // default port_dir\black.log
     std::wstring launch_data;  // --launch-data FILE: the 4 KB XLAUNCH_DATA_PAGE the previous XBE left (XLaunchNewImage)
@@ -174,6 +176,8 @@ struct Config {
     bool edge_mirror = true;  // press-file "cfg:edgemirror:0": projected reads past a render target clamp as on the Xbox
                               // (on: alpha 0 past the edge, d3d/draw.cpp apply_texture_stages)
     bool sdl_pads = true;     // --no-sdl-pads: XInput pads only (input/sdlpad.cpp)
+    bool pad_swap = false;    // black.ini pad_swap: the first of those pads is player 2, the second player 1 (input/ports.h)
+    int virtual_pads = 0;     // --virtual-pads N (tests): N pads made by SDL, pressed by "v1:a" .. in --press / --press-file
     bool pad_ports = true;    // black.ini pad_ports: Dead or Alive's PC pads are a player each; 0: all are player 1's
                               // (a pad that Windows shows twice, as Steam or DS4Windows make them, would be two players)
     bool rhw_edge_fix = true; // press-file "cfg:rhwedge:0": keep XYZRHW quads that stop a pixel short of their target (d3d/draw.cpp)

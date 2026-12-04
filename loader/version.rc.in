@@ -4,8 +4,8 @@
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,@NGB_VERSION_TWEAK@
- PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,@NGB_VERSION_TWEAK@
+ FILEVERSION @NGB_RC_NUMBERS@
+ PRODUCTVERSION @NGB_RC_NUMBERS@
  FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -18,12 +18,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "akiraHayabusa"
             VALUE "FileDescription", "@NGB_RC_DESC@"
-            VALUE "FileVersion", "@NGB_VERSION_STRING@"
+            VALUE "FileVersion", "@NGB_RC_VERSION@"
             VALUE "InternalName", "@NGB_RC_INTERNAL@"
             VALUE "OriginalFilename", "@NGB_RC_FILE@"
-            VALUE "ProductName", "Ninja Gaiden Black PC Native Port"
-            VALUE "ProductVersion", "@NGB_VERSION_STRING@"
-            VALUE "Comments", "Fan-made native PC port; https://github.com/akirahayabusa/ngb-pc-native-port-release"
+            VALUE "ProductName", "@NGB_RC_PRODUCT@"
+            VALUE "ProductVersion", "@NGB_RC_VERSION@"
+            VALUE "Comments", "@NGB_RC_COMMENTS@"
         END
     END
     BLOCK "VarFileInfo"

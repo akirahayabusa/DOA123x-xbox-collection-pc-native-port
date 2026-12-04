@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace sdlpad {
 
@@ -15,7 +16,7 @@ struct State {
     int16_t lx, ly, rx, ry;
 };
 
-void start();                          // once, when the game initializes its input (XInitDevices)
+void start(int virtual_pads = 0);      // once, when the game initializes its input (XInitDevices); virtual_pads: below
 bool read(State &s);                   // all pads merged; false while no SDL pad is open
 void rumble(uint16_t low, uint16_t high); // every pad's motors (left = low frequency), passed on by the pad thread
 
@@ -24,5 +25,9 @@ constexpr int kSlots = 8;
 uint32_t present();                    // bit i: slot i has a pad
 bool read_slot(int slot, State &s);
 void rumble_slot(int slot, uint16_t low, uint16_t high);
+std::string name_slot(int slot);       // the pad's name (UTF-8)
+
+// Tests: pads SDL makes up, which then go the way of real ones (found, opened, given a slot and read)
+void virtual_hold(int pad, uint16_t buttons); // the buttons held on virtual pad 0 .. 7, as State::buttons
 
 } // namespace sdlpad

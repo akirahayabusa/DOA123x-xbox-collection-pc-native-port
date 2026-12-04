@@ -156,7 +156,7 @@ void load_xinput()
         if (HANDLE t = CreateThread(nullptr, 0, xinput_thread, nullptr, 0, nullptr)) CloseHandle(t);
         logf("[input] XInput pads in slot mask 0x%x; empty slots and the motors are handled on a host thread", g_pc_present.load());
     }
-    sdlpad::start(); // the pads XInput does not see
+    sdlpad::start(g_cfg.virtual_pads); // the pads XInput does not see
 }
 
 // --press "frame:button,..." or "SECONDSs:button,...": scripted presses for unattended test runs, held for
@@ -431,6 +431,22 @@ void read_press_file(uint32_t now_ms)
     CloseHandle(h);
 }
 
+// The virtual pads' presses (--virtual-pads): "v1:a" .. "v8:a" hold that pad's button, whoever's pad it is
+void hold_virtual(uint32_t ms, uint32_t f)
+{
+    static const struct { const char *name; uint16_t x; } kButtons[] = {
+        {"up", 0x1}, {"down", 0x2}, {"left", 0x4}, {"right", 0x8}, {"start", 0x10}, {"back", 0x20}, {"lthumb", 0x40}, {"rthumb", 0x80},
+        {"white", 0x100}, {"black", 0x200}, {"a", 0x1000}, {"b", 0x2000}, {"x", 0x4000}, {"y", 0x8000}};
+    uint16_t held[sdlpad::kSlots] = {};
+    for (const Press &p : g_presses) {
+        if (p.button.size() < 4 || p.button[0] != 'v' || p.button[1] < '1' || p.button[1] > '8' || p.button[2] != ':') continue;
+        if (p.timed ? (ms < p.frame || ms >= p.frame + p.hold_ms) : (f < p.frame || f >= p.frame + 10)) continue;
+        for (const auto &b : kButtons)
+            if (p.button.compare(3, std::string::npos, b.name) == 0) held[p.button[1] - '1'] |= b.x;
+    }
+    for (int i = 0; i < sdlpad::kSlots; i++) sdlpad::virtual_hold(i, held[i]);
+}
+
 // "p2:a" .. "p4:a": a press on that player's port; without it player 1's
 void apply_presses(XGamepad &g, uint32_t port = 0)
 {
@@ -441,8 +457,10 @@ void apply_presses(XGamepad &g, uint32_t port = 0)
     if (port == 0) { // once a frame
         g_script_mx = g_script_my = 0;
         read_press_file(ms);
+        if (g_cfg.virtual_pads) hold_virtual(ms, f);
     }
     for (const Press &p : g_presses) {
+        if (p.button.size() > 2 && p.button[0] == 'v' && p.button[2] == ':') continue; // a virtual pad's
         if (p.timed ? (ms < p.frame || ms >= p.frame + p.hold_ms) : (f < p.frame || f >= p.frame + 10)) continue;
         const bool named = p.button.size() > 3 && p.button[0] == 'p' && p.button[1] >= '1' && p.button[1] <= '4' && p.button[2] == ':';
         if ((named ? (uint32_t)(p.button[1] - '1') : 0) != port) continue;
@@ -542,7 +560,19 @@ void release_mouse(bool front)
 // Each player's own port (input/ports.h): Dead or Alive Ultimate
 bool own_ports() { return running_doa(); }
 
-void update_ports() { ports::update(g_pc_present.load() | sdlpad::present() << ports::kXInput, g_cfg.pad_ports); }
+void update_ports()
+{
+    ports::update(g_pc_present.load() | sdlpad::present() << ports::kXInput, g_cfg.pad_ports, g_cfg.pad_swap);
+    static int8_t told[ports::kSources]; // player 1 .. 4; 0: none
+    for (int s = 0; s < ports::kSources; s++) {
+        const int8_t now = (int8_t)(ports::port_of(s) + 1);
+        if (now == told[s]) continue;
+        const bool x = s < ports::kXInput;
+        if (now) logf("[input] %s pad %d is player %d", x ? "XInput" : "SDL", x ? s : s - ports::kXInput, now);
+        else logf("[input] %s pad %d, player %d's, is gone", x ? "XInput" : "SDL", x ? s : s - ports::kXInput, told[s]);
+        told[s] = now;
+    }
+}
 
 void read_own_port(uint32_t port, XGamepad &g)
 {
@@ -647,10 +677,6 @@ BOOL __stdcall XGetDeviceChanges(void *DeviceType, uint32_t *pdwInsertions, uint
         update_ports();
         if (!ports::get_changes(pdwInsertions, pdwRemovals)) return FALSE;
         logf("[input] controller ports: in 0x%x, out 0x%x, now 0x%x", *pdwInsertions, *pdwRemovals, ports::connected());
-        for (int s = 0; s < ports::kSources; s++)
-            if (ports::port_of(s) >= 0)
-                logf("[input]   %s pad %d is player %d", s < ports::kXInput ? "XInput" : "SDL", s < ports::kXInput ? s : s - ports::kXInput,
-                     ports::port_of(s) + 1);
         return TRUE;
     }
     if (gamepad && !g_reported_insertion) {

@@ -16,7 +16,7 @@ int port_of(int source) { return source >= 0 && source < kSources ? g_port[sourc
 
 uint32_t connected() { return g_current; }
 
-void update(uint32_t present, bool each)
+void update(uint32_t present, bool each, bool swap)
 {
     uint32_t pads = 0; // ports with a pad
     for (int s = 0; s < kSources; s++) {
@@ -31,7 +31,8 @@ void update(uint32_t present, bool each)
             g_port[s] = 1;
             continue;
         }
-        for (int p = 0; p < kPorts; p++) {
+        for (int n = 0; n < kPorts; n++) {
+            const int p = swap && n < 2 ? 1 - n : n; // the order ports are given in: 2 1 3 4 when swapped
             if (pads >> p & 1) continue;
             g_port[s] = (int8_t)(p + 1);
             pads |= 1u << p;

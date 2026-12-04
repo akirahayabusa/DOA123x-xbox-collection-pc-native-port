@@ -63,6 +63,22 @@ int main()
     check("the old key is free", press(1, {VK_NUMPAD3}).analog[0], 0);
     check("player 1's keys are as before", press(0, {'L'}).analog[0], 255);
 
+    // each player's pad has its own buttons: player 1 A and B swapped, player 2 X on RB (White's place is LB)
+    padkeys::load_ini("pad1_a", "b");
+    padkeys::load_ini("pad1_b", "a");
+    padkeys::load_ini("pad2_x", "black");
+    padkeys::load_ini("padmap_y", "a"); // Ninja Gaiden's line: not these players'
+    padkeys::Pad a_down = {}, rb_down = {};
+    a_down.analog[0] = 180, rb_down.analog[4] = 255;
+    check("player 1's pad: A presses B", press(0, {}, true, a_down).analog[1], 180);
+    check("and not A", press(0, {}, true, a_down).analog[0], 0);
+    check("player 2's pad: A is A", press(1, {}, true, a_down).analog[0], 180);
+    check("player 2's pad: RB presses X", press(1, {}, true, rb_down).analog[2], 255);
+    check("player 1's pad: RB does not press X", press(0, {}, true, rb_down).analog[2], 0);
+    check("player 3's pad: A is A", press(2, {}, true, a_down).analog[0], 180);
+    check("and not Y", press(2, {}, true, a_down).analog[3], 0);
+    check("remapped without focus too (a pad plays in the background as before)", press(0, {}, false, a_down).analog[1], 180);
+
     // no key twice, within a player or between them
     char name[32];
     FILE *f = tmpfile();

@@ -63,6 +63,7 @@ struct LinkObject {
 std::recursive_mutex g_mutex;
 std::vector<Mount> g_mounts;
 std::wstring g_hdd; // absolute host folder for the hard disk
+std::wstring g_cache; // the same for its cache partitions and partition table (--cache-dir; else g_hdd)
 std::map<std::string, std::string> g_links; // lowercase name -> target
 std::unordered_map<HANDLE, HandleInfo> g_handles;
 std::unordered_map<HANDLE, LinkObject> g_link_handles;
@@ -328,7 +329,8 @@ NTSTATUS open_common(const char *what, HANDLE *FileHandle, ACCESS_MASK access, X
         // Raw hard disk device (Partition0 = whole disk with the cache-partition table at sector 4, or a
         // partition opened for formatting). Backed by a host file that grows as sectors are written;
         // reads past its end return zeros (see NtReadFile).
-        r.host_nt = L"\\??\\" + g_hdd + L"\\Partition" + std::to_wstring(r.mount->partition) + L".raw";
+        const int part = r.mount->partition; // the table (0) names each cache partition's game: it goes with them
+        r.host_nt = L"\\??\\" + (part == 1 || part == 2 ? g_hdd : g_cache) + L"\\Partition" + std::to_wstring(part) + L".raw";
         a = GENERIC_READ | GENERIC_WRITE | SYNCHRONIZE | FILE_READ_ATTRIBUTES;
         sh = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
         o = (o & (OPT_SYNC_ALERT | OPT_SYNC_NONALERT)) | 0x40 /* FILE_NON_DIRECTORY_FILE */;
@@ -403,11 +405,16 @@ bool kfile_init()
     std::wstring hdd = full_path(g_cfg.hdd_dir);
     ensure_dir(hdd);
     g_hdd = hdd;
+    g_cache = g_cfg.cache_dir.empty() ? hdd : full_path(g_cfg.cache_dir);
+    if (g_cache != hdd) {
+        ensure_dir(g_cache);
+        logf("files: the cache partitions are in %s", narrow(g_cache).c_str());
+    }
     g_mounts.push_back({"\\Device\\CdRom0", lower("\\Device\\CdRom0"), game, true, -1});
     g_mounts.push_back({"\\Device\\Harddisk0\\Partition0", lower("\\Device\\Harddisk0\\Partition0"), hdd, false, 0});
     for (int p = 1; p <= 5; p++) {
         std::string dev = "\\Device\\Harddisk0\\Partition" + std::to_string(p);
-        std::wstring dir = hdd + L"\\Partition" + std::to_wstring(p);
+        std::wstring dir = (p >= 3 ? g_cache : hdd) + L"\\Partition" + std::to_wstring(p);
         ensure_dir(dir);
         g_mounts.push_back({dev, lower(dev), dir, false, p});
     }

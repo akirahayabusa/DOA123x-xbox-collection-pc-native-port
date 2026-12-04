@@ -4,6 +4,8 @@
 // padmap_<input> = <input> (that game input comes from this button of the PC pad; absent = the same button).
 // BLACK keeps its own action bindings (input/bindings.cpp).
 // Dead or Alive Ultimate has two players on the one keyboard, each with a set of keys: kp1_<input> and kp2_<input>.
+// Their pads' buttons are remapped apart too, pad1_<input> and pad2_<input> instead of padmap_<input>; players 3 and 4 have
+// the buttons as they are.
 #pragma once
 
 #include <cstdint>
@@ -21,7 +23,7 @@ enum Input {
 constexpr int kButtons = kDUp; // A .. RThumb: the inputs a PC pad button can be remapped to
 const char *ini_name(int input);
 
-bool load_ini(const char *key, const char *value); // kb_* and padmap_* lines; false if not one of them
+bool load_ini(const char *key, const char *value); // kb_*, kp1_*, kp2_*, padmap_*, pad1_* and pad2_* lines; false if not one of them
 void save_ini(FILE *f);
 
 // Once per pad poll, after the PC pads were read into the Xbox pad (input/xinput.cpp): pc = the PC pads' merged
@@ -32,6 +34,6 @@ struct Pad {
     int16_t lx, ly, rx, ry;
 };
 void apply(Pad &pad, bool focus);
-void apply_player(int player, Pad &pad, bool focus); // player 0 or 1: that player's keys, and the pad's buttons remapped
+void apply_player(int player, Pad &pad, bool focus); // player 0 or 1: that player's keys, and that player's pad's buttons remapped
 
 } // namespace padkeys

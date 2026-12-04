@@ -144,6 +144,7 @@ bool apply_line(const char *line, bool from_cli)
         else if (k == "gpfx") g_cfg.gpfx = v != 0;
         else if (k == "reverb_gain") g_cfg.reverb_gain = std::clamp(v, 0.0f, 8.0f);
         else if (k == "pad_ports") g_cfg.pad_ports = v != 0;
+        else if (k == "pad_swap") g_cfg.pad_swap = v != 0;
         else if (padkeys::load_ini(k.c_str(), val)) {} // kb_<input> = Key[,Key], padmap_<input> = <input> (Ninja Gaiden Black)
         else bindings::load_ini(k.c_str(), val); // key_<action> = Key[,Key] (BLACK)
     }
@@ -257,7 +258,7 @@ void write_all(FILE *f)
     fprintf(f, "shadow = %d\nvsync = %d\nperfhud = %d\naniso = %d\n", g_cfg.shadow_scale, g_cfg.vsync ? 1 : 0,
             g_cfg.perfhud ? 1 : 0, g_cfg.aniso);
     fprintf(f, "multicore = %d\nmsaa = %d\n", g_cfg.multicore ? 1 : 0, g_cfg.msaa);
-    if (running_doa()) fprintf(f, "pad_ports = %d\n", g_cfg.pad_ports ? 1 : 0);
+    if (running_doa()) fprintf(f, "pad_ports = %d\npad_swap = %d\n", g_cfg.pad_ports ? 1 : 0, g_cfg.pad_swap ? 1 : 0);
     padkeys::save_ini(f);
     bindings::save_ini(f);
 }

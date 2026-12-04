@@ -170,11 +170,38 @@ void usage()
 // The game this program is for (the stub's NGB_GAME, BlackMainFor): Ninja Gaiden Black.exe 1, Ninja Gaiden.exe 2;
 // 0 = either (BlackMain: the old "Ninja Gaiden Black Any.exe", still working when it is left in a folder after an
 // update). It only decides the game started without one on the command line, and what the messages say.
-enum StubGame { kStubAny = 0, kStubBlack = 1, kStubNg04 = 2 };
+enum StubGame { kStubAny = 0, kStubBlack = 1, kStubNg04 = 2, kStubDoa = 3 }; // 3: Dead or Alive.exe, all four games
 int g_stub_game = kStubAny;
 bool g_game_from_default; // no game on the command line: found beside the program (launcher.ini, game folders)
 constexpr uint32_t kTitleBlack = 0x5443000D, kTitleNg04 = 0x54430003;
 const char *kLauncherName = "Ninja Gaiden Black&2004 PC Launcher.exe";
+const char *kDoaLauncherName = "Dead or Alive PC Launcher.exe";
+
+// Dead or Alive.exe started without a game: the one chosen in its launcher (launcher.ini module), from that game's folder
+// (game_dou holds 1 and 2 Ultimate), with the launcher's folders for the saves and the caches. = launcher_doa/src/main.cpp
+struct DoaModule {
+    const wchar_t *key, *folder, *xbe, *cache;
+};
+const DoaModule kDoaModules[] = {{L"doa2", L"game_dou", L"DOA2.xbe", L"dou"}, {L"doa1", L"game_dou", L"Doa1.xbe", L"dou"},
+                                 {L"doa3", L"game_doa3", L"default.xbe", L"doa3"}, {L"doax", L"game_doax", L"default.xbe", L"doax"}};
+std::wstring doa_default_game()
+{
+    const std::wstring ini = g_cfg.port_dir + L"\\launcher.ini";
+    wchar_t v[MAX_PATH] = L"";
+    GetPrivateProfileStringW(L"launcher", L"module", L"doa2", v, MAX_PATH, ini.c_str());
+    const DoaModule *m = &kDoaModules[0];
+    for (const DoaModule &k : kDoaModules)
+        if (!_wcsicmp(k.key, v)) m = &k;
+    const auto absolute = [](const std::wstring &p) { return (p.size() > 1 && (p[1] == L':' || p[0] == L'\\')) ? p : g_cfg.port_dir + L"\\" + p; };
+    GetPrivateProfileStringW(L"launcher", m->folder, m->folder, v, MAX_PATH, ini.c_str());
+    const std::wstring dir = absolute(v);
+    if (g_cfg.hdd_dir.empty()) {
+        GetPrivateProfileStringW(L"launcher", L"hdd", L"savedata", v, MAX_PATH, ini.c_str());
+        g_cfg.hdd_dir = absolute(v);
+    }
+    if (g_cfg.cache_dir.empty()) g_cfg.cache_dir = g_cfg.hdd_dir + L"\\cache_" + m->cache;
+    return dir + L"\\" + m->xbe;
+}
 
 bool parse_args()
 {
@@ -401,6 +428,11 @@ bool parse_args()
             if (!next(g_cfg.press_file)) return false;
         } else if (a == L"--no-movie-skip") { g_cfg.skip_movies = false; settings_mark_cli("skipanymovie"); }
         else if (a == L"--no-sdl-pads") g_cfg.sdl_pads = false;
+        else if (a == L"--virtual-pads") {
+            std::wstring v;
+            if (!next(v)) return false;
+            g_cfg.virtual_pads = std::clamp(_wtoi(v.c_str()), 0, 8);
+        }
         else if (a == L"--no-pc-menus") g_cfg.pc_menus = false;
         else if (a == L"--timer-vblank") { g_cfg.timer_vblank = true; settings_mark_cli("timer_vblank"); }
         else if (a == L"--display-vblank") g_cfg.display_vblank = true;
@@ -467,6 +499,7 @@ bool parse_args()
         }
         else if (a == L"--force") g_cfg.force = true;
         else if (a == L"--hdd") { if (!next(g_cfg.hdd_dir)) return false; }
+        else if (a == L"--cache-dir") { if (!next(g_cfg.cache_dir)) return false; }
         else if (a == L"--log") { if (!next(g_cfg.log_path)) return false; }
         else if (a == L"--launch-data") { if (!next(g_cfg.launch_data)) return false; }
         else if (a == L"--symbols") { if (!next(g_cfg.symbols_path)) return false; }
@@ -492,6 +525,10 @@ bool parse_args()
     // saves), else game\default.xbe (the release layout), else game\x21\default.xbe (run.bat's and 0.1.0's).
     // Ninja Gaiden.exe (2004) looks for the 2004 game the launcher installed instead: launcher.ini's game_ng04, else
     // game_ng04\default.xbe (the launcher's default folder for it). The other game found there is refused at load.
+    if (target.empty() && g_stub_game == kStubDoa) {
+        g_game_from_default = true;
+        target = doa_default_game();
+    }
     if (target.empty()) {
         g_game_from_default = true;
         const bool ng04 = g_stub_game == kStubNg04;
@@ -813,7 +850,7 @@ int run(void *reserve, unsigned reserve_size)
         const bool relative = !(g_cfg.xbe_path.size() >= 2 && (g_cfg.xbe_path[1] == L':' || g_cfg.xbe_path[0] == L'\\'));
         if (g_game_from_default && relative) wcscpy_s(full, (g_cfg.port_dir + L"\\" + g_cfg.xbe_path).c_str());
         const bool ng04 = g_stub_game == kStubNg04;
-        const std::string launcher = kLauncherName;
+        const std::string launcher = g_stub_game == kStubDoa ? kDoaLauncherName : kLauncherName;
         if (ng04)
             startup_error("找不到《忍者龙剑传》（2004）。请打开启动器（" + launcher + "），在左上角切到「2004」，在「安装」页安装游戏。\n\n"
                           "Ninja Gaiden (2004) was not found (" + narrow(full) + ": " + err + ").\n\n"
@@ -830,7 +867,7 @@ int run(void *reserve, unsigned reserve_size)
     }
     // Found beside the program but the other game's (a 2004 install in Black's folder, say): name the right program
     // rather than run a game this one is not named for. A game given on the command line runs as given.
-    if (g_game_from_default && g_stub_game != kStubAny) {
+    if (g_game_from_default && (g_stub_game == kStubBlack || g_stub_game == kStubNg04)) {
         const bool want_ng04 = g_stub_game == kStubNg04;
         if (g_xbe.title_id == (want_ng04 ? kTitleBlack : kTitleNg04)) {
             wchar_t full[MAX_PATH];
@@ -848,7 +885,7 @@ int run(void *reserve, unsigned reserve_size)
             return 1;
         }
     }
-    if (!g_game_from_default && g_stub_game != kStubAny &&
+    if (!g_game_from_default && (g_stub_game == kStubBlack || g_stub_game == kStubNg04) &&
         g_xbe.title_id == (g_stub_game == kStubNg04 ? kTitleBlack : kTitleNg04))
         logf("program: %s runs the other game, given on the command line", g_stub_game == kStubNg04 ? "Ninja Gaiden.exe" : "Ninja Gaiden Black.exe");
     std::string title = narrow(g_xbe.title);
@@ -993,10 +1030,10 @@ int run(void *reserve, unsigned reserve_size)
 
 extern "C" __declspec(dllexport) int __cdecl BlackMain(void *reserve, unsigned reserve_size);
 
-// The stubs of Ninja Gaiden Black.exe (game 1) and Ninja Gaiden.exe (game 2): which game a start without one is for.
+// The stubs of Ninja Gaiden Black.exe (game 1), Ninja Gaiden.exe (game 2) and Dead or Alive.exe (3): which game a start without one is for.
 extern "C" __declspec(dllexport) int __cdecl BlackMainFor(void *reserve, unsigned reserve_size, int game)
 {
-    g_stub_game = game == kStubBlack || game == kStubNg04 ? game : kStubAny;
+    g_stub_game = game >= kStubBlack && game <= kStubDoa ? game : kStubAny;
     return BlackMain(reserve, reserve_size);
 }
 

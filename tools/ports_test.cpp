@@ -64,6 +64,22 @@ int main()
     check("pad_ports = 0: both pads are player 1", port_of(0) + port_of(1), 0);
     check("the keyboard is still two players", connected(), 0x3);
 
+    update(0);
+    update(1u << 1 | 1u << sdl0, true, true); // pad_swap
+    check("swapped: the first pad is player 2", port_of(1), 1);
+    check("swapped: the second is player 1", port_of(sdl0), 0);
+    update(1u << 1 | 1u << sdl0 | 1u << 2, true, true);
+    check("swapped: the third is player 3", port_of(2), 2);
+    update(1u << sdl0 | 1u << 2, true, true);
+    update(1u << sdl0 | 1u << 2 | 1u << 1, true, true);
+    check("swapped, out and in again: player 2", port_of(1), 1);
+    update(0);
+    update(1u << 1, true, true);
+    check("swapped, one pad: player 2, beside the keyboard's player 1", port_of(1), 1);
+    update(0);
+    update(0x3, false, true);
+    check("pad_ports = 0 has no swap", port_of(0) + port_of(1), 0);
+
     printf(g_failed ? "%d FAILED\n" : "all passed\n", g_failed);
     return g_failed != 0;
 }

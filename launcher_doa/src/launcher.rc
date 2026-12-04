@@ -1,0 +1,7 @@
+// Launcher resources (RCDATA), loaded with WIC at start. The page texture and the author's codes are the Ninja Gaiden
+// launcher's (launcher/art/SOURCES.md); the games' own pictures are files beside the program (main.cpp load_picture).
+#include "resource.h"
+
+IDR_TEXTURE RCDATA "../../launcher/art/texture.jpg"
+IDR_PAY_WECHAT RCDATA "../../launcher/art/pay_wechat.jpg"
+IDR_PAY_ALIPAY RCDATA "../../launcher/art/pay_alipay.jpg"

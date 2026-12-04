@@ -22,11 +22,22 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # The version block in each program's Properties > Details (version.rc.in): product, version, description.
+set(DOA_VERSION_STRING "0.1.0") # Dead or Alive.exe and its launcher
 function(ngb_version_info target type desc file)
   set(NGB_RC_TYPE ${type})
   set(NGB_RC_DESC "${desc}")
   set(NGB_RC_FILE "${file}")
   set(NGB_RC_INTERNAL ${target})
+  set(NGB_RC_PRODUCT "Ninja Gaiden Black PC Native Port")
+  set(NGB_RC_COMMENTS "Fan-made native PC port; https://github.com/akirahayabusa/ngb-pc-native-port-release")
+  set(NGB_RC_VERSION "${NGB_VERSION_STRING}")
+  set(NGB_RC_NUMBERS "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},${NGB_VERSION_TWEAK}")
+  if(target MATCHES "doa") # Dead or Alive's programs: their own name and number
+    set(NGB_RC_PRODUCT "Dead or Alive PC Native Port")
+    set(NGB_RC_COMMENTS "Fan-made native PC port")
+    set(NGB_RC_VERSION "${DOA_VERSION_STRING}")
+    string(REPLACE "." "," NGB_RC_NUMBERS "${DOA_VERSION_STRING},0")
+  endif()
   configure_file("${CMAKE_CURRENT_SOURCE_DIR}/version.rc.in" "${CMAKE_CURRENT_BINARY_DIR}/version_${target}.rc" @ONLY)
   target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version_${target}.rc")
 endfunction()
@@ -165,11 +176,21 @@ if(PORT_ICON AND EXISTS "${PORT_ICON}")
   file(TO_CMAKE_PATH "${PORT_ICON}" _port_icon)
   file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/port_icon.rc" "1 ICON \"${_port_icon}\"\n")
 endif()
+# DOA_ICON: the same for Dead or Alive.exe and its launcher (drawn by tools/make_doa_icon.ps1, no game art)
+set(DOA_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher_doa/art/icon.ico" CACHE FILEPATH "the Dead or Alive programs' .ico; empty: no icon")
+if(DOA_ICON AND EXISTS "${DOA_ICON}")
+  file(TO_CMAKE_PATH "${DOA_ICON}" _doa_icon)
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/doa_icon.rc" "1 ICON \"${_doa_icon}\"\n")
+endif()
 function(ngb_game_program target game name desc)
   add_executable(${target} stub/stub.c)
   set_target_properties(${target} PROPERTIES OUTPUT_NAME "${name}")
   target_compile_definitions(${target} PRIVATE NGB_GAME=${game})
-  if(PORT_ICON AND EXISTS "${PORT_ICON}")
+  if(game EQUAL 3)
+    if(DOA_ICON AND EXISTS "${DOA_ICON}")
+      target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/doa_icon.rc")
+    endif()
+  elseif(PORT_ICON AND EXISTS "${PORT_ICON}")
     target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/port_icon.rc")
   endif()
   ngb_version_info(${target} VFT_APP "${desc}" "${name}.exe")
@@ -186,6 +207,7 @@ function(ngb_game_program target game name desc)
 endfunction()
 ngb_game_program(black 1 "Ninja Gaiden Black" "Ninja Gaiden Black")
 ngb_game_program(ng04 2 "Ninja Gaiden" "Ninja Gaiden (2004)")
+ngb_game_program(doa 3 "Dead or Alive" "Dead or Alive (1 Ultimate, 2 Ultimate, 3, Xtreme)")
 
 # The launcher (project/docs/08): installs and starts the game, display / graphics card / controls / saves.
 add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/strings.cpp ../launcher/src/install.cpp
@@ -199,4 +221,20 @@ target_compile_options(launcher PRIVATE /W3 /utf-8 /EHsc)
 target_link_libraries(launcher PRIVATE d2d1 dwrite windowscodecs ole32 shell32 user32 advapi32 bcrypt dxgi ws2_32 iphlpapi)
 if(PORT_ICON AND EXISTS "${PORT_ICON}")
   target_sources(launcher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/port_icon.rc") # the same icon as the game
+endif()
+
+# Dead or Alive's launcher (launcher_doa): the same look, its own pages, games and texts
+add_executable(launcher_doa WIN32 ../launcher_doa/src/main.cpp ../launcher_doa/src/strings.cpp ../launcher_doa/src/install.cpp
+  ../launcher_doa/src/saves.cpp ../launcher_doa/src/keys.cpp ../launcher_doa/src/pads.cpp
+  src/input/sdlpad.cpp src/input/ports.cpp # the game program's pad reader and port rules, to show who is who
+  ../launcher_doa/src/launcher.rc)
+target_include_directories(launcher_doa PRIVATE ../launcher_doa/src/pad_shim src) # pad_shim's common.h before the loader's
+set_target_properties(launcher_doa PROPERTIES OUTPUT_NAME "Dead or Alive PC Launcher")
+ngb_version_info(launcher_doa VFT_APP "Dead or Alive PC Launcher" "Dead or Alive PC Launcher.exe")
+target_compile_definitions(launcher_doa PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00
+  WINVER=0x0A00 GAME_VERSION="${DOA_VERSION_STRING}")
+target_compile_options(launcher_doa PRIVATE /W3 /utf-8 /EHsc)
+target_link_libraries(launcher_doa PRIVATE d2d1 dwrite windowscodecs ole32 shell32 user32 advapi32 bcrypt dxgi SDL3::SDL3-static)
+if(DOA_ICON AND EXISTS "${DOA_ICON}")
+  target_sources(launcher_doa PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/doa_icon.rc")
 endif()
