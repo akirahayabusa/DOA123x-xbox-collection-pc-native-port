@@ -146,6 +146,21 @@ static const Hle kAuxResourcesDOA3[] = {
     {0x001b4ad0u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false}, // jmp thunk to 0x001ba090
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxResourcesDOAX[] = {
+    {0x001e7f70u, "D3DDevice_CreateTexture2", (void *)&D3DDevice_CreateTexture2, "s s s s s s s", true},
+    {0x001e4cb0u, "D3DDevice_CreateVertexBuffer2", (void *)&D3DDevice_CreateVertexBuffer2, "s", true},
+    {0x001e4d00u, "D3DVertexBuffer_Lock2", (void *)&D3DVertexBuffer_Lock2, "s s", true},
+    {0x001e7db0u, "D3DResource_AddRef", (void *)&D3DResource_AddRef, "s", true},
+    {0x001e7df0u, "D3DResource_Release", (void *)&D3DResource_Release, "s", true},
+    {0x001e7c90u, "D3D_DestroyResource", (void *)&D3D_DestroyResource, "s", false},
+    {0x001e8040u, "D3DTexture_GetSurfaceLevel2", (void *)&D3DTexture_GetSurfaceLevel2, "s s", true},
+    {0x001e8090u, "D3DTexture_LockRect", (void *)&D3DTexture_LockRect, "s s s s s", true},
+    {0x001e8470u, "D3DSurface_LockRect", (void *)&D3DSurface_LockRect, "s s s s", true},
+    {0x001eb910u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false},
+    {0x001e8450u, "D3DSurface_GetDesc", (void *)&D3DSurface_GetDesc, "s s", false},
+    {0x001e8030u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false}, // jmp thunk to 0x001eb910
+    {0, nullptr, nullptr, "", false},
+};
 const Hle *hle_resource_table_aux(const char *xbe, size_t *count)
 {
     if (!strcmp(xbe, "NinjaTomoe")) {
@@ -195,6 +210,10 @@ const Hle *hle_resource_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOA3")) {
         *count = sizeof kAuxResourcesDOA3 / sizeof kAuxResourcesDOA3[0] - 1;
         return kAuxResourcesDOA3;
+    }
+    if (!strcmp(xbe, "DOAX")) {
+        *count = sizeof kAuxResourcesDOAX / sizeof kAuxResourcesDOAX[0] - 1;
+        return kAuxResourcesDOAX;
     }
     *count = 0;
     return nullptr;

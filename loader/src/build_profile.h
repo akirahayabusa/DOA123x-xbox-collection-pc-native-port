@@ -45,6 +45,7 @@ enum class Game : uint8_t {
     DeadOrAlive1,     // Dead or Alive 1 Ultimate (2004; Doa1.xbe on either disc of Dead or Alive Ultimate)
     DeadOrAlive2,     // Dead or Alive 2 Ultimate (DOA2.xbe) and the discs' boot program, which starts either game
     DeadOrAlive3,     // Dead or Alive 3 (2001): an XDK before the others' (d3d/d3d_3925.cpp)
+    DeadOrAliveXtreme, // Dead or Alive Xtreme Beach Volleyball (2003): XDK 4928 (d3d/d3d_4928.cpp)
 };
 // Which of its game's programs a build is: the game itself or a program it launches
 enum class Program : uint8_t {
@@ -81,6 +82,7 @@ struct BuildProfile {
     const Wide2D *wide2d = nullptr;        // its 2D that keeps the 16:9 shape when wider (draw.cpp); nullptr: none known
     uint32_t save_xnaddr_call = 0;         // where it calls XNetGetTitleXnAddr for the MAC address its saves are encrypted
                                            // with (kernel/ktable.cpp install_save_console_id); 0: none
+    uint32_t cri_lock = 0, cri_unlock = 0; // the CRI library's lock made of thread priorities (kernel/cri_lock.cpp); 0: none
 };
 
 // BLACK (Criterion, NTSC-U): numbers from black-pc NOTES.md.
@@ -371,6 +373,19 @@ inline const BuildProfile kProfileDoa3 = {
     {{0x219640, 0x21964C}, {0x219650, 0x2196F4}, {0x2196F8, 0x21970C}},
     {"D3D", "DSOUND", "XPP", nullptr},
     0x001E59E0, 0x00164FEF, 0x00B228C8, nullptr, 0, 0, "DOA3", L"Dead or Alive 3",
+    false, nullptr, 0, nullptr, 0, 0x0016A450, 0x0016A490,
+};
+
+// DEAD OR ALIVE XTREME BEACH VOLLEYBALL (title 54430007, XBE of 2003-01-10; XDK 4928, plain, not LTCG)
+inline const uint32_t kDoaxQpc[] = {0x001830D3};
+inline const BuildProfile kProfileDoax = {
+    "DEAD OR ALIVE XTREME BEACH VOLLEYBALL",
+    "053d44e885fa33c1d15d909a533f39dfbd976e97eeaf67e4fdef8438ea7e5c54",
+    0x54430007, 35, Game::DeadOrAliveXtreme, Program::Main,
+    {{0x281A20, 0x281A2C}, {0x281A30, 0x281EA0}, {0x281EA4, 0x281EB8}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x00231E54, 0x0018305A, 0x003B5258, kDoaxQpc, 1, 0x001830D3, "DOAX", L"Dead or Alive Xtreme Beach Volleyball",
+    false, nullptr, 0, nullptr, 0, 0x00189C40, 0x00189C80,
 };
 
 inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurricaneX21, &kProfileNgbUs,
@@ -380,7 +395,7 @@ inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurr
                                                 &kProfileNgbUsRetail, &kProfileNinjaTomoeRetail, &kProfileNinjaTrilogyRetail,
                                                 &kProfileNg04Downloader, &kProfileNg04DownloaderTu,
                                                 &kProfileNg04Updater, &kProfileXod,
-                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3};
+                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3, &kProfileDoax};
 
 // Ninja Gaiden 2004's disc as Redump has it ("Ninja Gaiden (USA, Asia) (En,Ja)", the user's, 2026-11-01): the same
 // build 1.02.04 as the files above (same time stamp and sections) but each program without the one byte those carry in

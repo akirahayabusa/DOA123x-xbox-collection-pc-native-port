@@ -348,7 +348,7 @@ bool install_d3d_hooks(const BuildProfile &profile)
     std::vector<Hle> all;
     if (profile.tables) {
         for (auto table : {hle_device_table_aux, hle_resource_table_aux, hle_draw_table_aux, hle_dsound_table_aux, hle_input_table_aux,
-                           hle_ngb_extra_table_aux, hle_3925_table_aux}) {
+                           hle_ngb_extra_table_aux, hle_3925_table_aux, hle_4928_table_aux}) {
             size_t n = 0;
             const Hle *t = table(profile.tables, &n);
             all.insert(all.end(), t, t + n);

@@ -75,6 +75,7 @@ add_library(blackrt SHARED
   src/kernel/k_thread.cpp
   src/kernel/k_sync.cpp
   src/kernel/k_dpc.cpp
+  src/kernel/cri_lock.cpp
   src/kernel/k_file.cpp
   src/kernel/k_rtl.cpp
   src/kernel/k_misc.cpp
@@ -104,6 +105,7 @@ add_library(blackrt SHARED
   src/d3d/formats.cpp
   src/d3d/resources.cpp
   src/d3d/d3d_3925.cpp
+  src/d3d/d3d_4928.cpp
   src/d3d/texture.cpp
   src/d3d/vshader.cpp
   src/d3d/nv2a_vsh.cpp

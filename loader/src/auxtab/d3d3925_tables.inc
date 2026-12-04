@@ -9,6 +9,7 @@ static const Hle kAuxD3d3925DOA3[] = {
     {0x001b0e90u, "D3DDevice_CreateVolumeTexture", (void *)&CreateVolumeTexture, "s s s s s s s s", true},
     {0x001b22e0u, "D3DVertexBuffer_Lock", (void *)&VertexBuffer_Lock, "s s s s s", true},
     {0x001b4ae0u, "D3DTexture_GetSurfaceLevel", (void *)&Texture_GetSurfaceLevel, "s s s", true},
+    {0x001b4b60u, "D3DVolumeTexture_GetLevelDesc", (void *)&VolumeTexture_GetLevelDesc, "s s s", true},
     {0x001b4b70u, "D3DVolumeTexture_LockBox", (void *)&VolumeTexture_LockBox, "s s s s s", true},
     {0x001b1ea0u, "D3DDevice_SetIndices", (void *)&SetIndices, "s s", true},
     {0x001b15b0u, "D3DDevice_GetBackBuffer", (void *)&GetBackBuffer, "s s s", true},

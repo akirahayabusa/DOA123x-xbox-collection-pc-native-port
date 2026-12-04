@@ -357,6 +357,42 @@ static const Hle kAuxDsoundDOA3[] = {
     {0x001c750cu, "IDirectSoundBuffer_SetVelocity", (void *)&IDirectSoundBuffer_SetVelocity, "s s s s s", true},
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxDsoundDOAX[] = {
+    {0x001fa27cu, "DirectSoundCreate", (void *)&DirectSoundCreate, "s s s", true},
+    {0x001fa0c2u, "IDirectSound_CreateSoundBuffer", (void *)&IDirectSound_CreateSoundBuffer, "s s s s", true},
+    {0x001f8495u, "IDirectSound_Release", (void *)&IDirectSound_Release, "s", true},
+    {0x001f90e0u, "DirectSoundDoWork", (void *)&DirectSoundDoWork, "", false},
+    {0x001f8f05u, "IDirectSound_GetSpeakerConfig", (void *)&IDirectSound_GetSpeakerConfig, "s s", true},
+    {0x001f8f21u, "IDirectSound_DownloadEffectsImage", (void *)&IDirectSound_DownloadEffectsImage, "s s s s s", true},
+    {0x001f8f48u, "IDirectSound_SetMixBinHeadroom", (void *)&IDirectSound_SetMixBinHeadroom, "s s s", true},
+    {0x001f974fu, "IDirectSound_CommitDeferredSettings", (void *)&IDirectSound_Simple1, "s", true},
+    {0x001f9dd4u, "IDirectSound_SetPosition", (void *)&IDirectSound_SetPosition, "s s s s s", true},
+    {0x001f9e09u, "IDirectSound_SetVelocity", (void *)&IDirectSound_SetVelocity, "s s s s s", true},
+    {0x001f9e3eu, "IDirectSound_SetI3DL2Listener", (void *)&IDirectSound_SetI3DL2Listener, "s s s", true},
+    {0x001f84b0u, "IDirectSoundBuffer_Release", (void *)&IDirectSoundBuffer_Release, "s", true},
+    {0x001f8f68u, "IDirectSoundBuffer_SetVolume", (void *)&Voice_SetVolume, "s s", true},
+    {0x001f8f84u, "IDirectSoundBuffer_SetHeadroom", (void *)&Voice_SetHeadroom, "s s", true},
+    {0x001f8fbcu, "IDirectSoundBuffer_SetMixBinVolumes_8", (void *)&Voice_SetMixBinVolumes, "s s", true},
+    {0x001f8fd8u, "IDirectSoundBuffer_Play", (void *)&IDirectSoundBuffer_Play, "s s s s", true},
+    {0x001f9014u, "IDirectSoundBuffer_StopEx", (void *)&IDirectSoundBuffer_StopEx, "s s s s", true},
+    {0x001f9038u, "IDirectSoundBuffer_SetLoopRegion", (void *)&IDirectSoundBuffer_SetLoopRegion, "s s s", true},
+    {0x001f9058u, "IDirectSoundBuffer_GetStatus", (void *)&IDirectSoundBuffer_GetStatus, "s s", true},
+    {0x001f9074u, "IDirectSoundBuffer_GetCurrentPosition", (void *)&IDirectSoundBuffer_GetCurrentPosition, "s s s", true},
+    {0x001f9094u, "IDirectSoundBuffer_SetCurrentPosition", (void *)&IDirectSoundBuffer_SetCurrentPosition, "s s", true},
+    {0x001f9767u, "IDirectSoundBuffer_SetFrequency", (void *)&IDirectSoundBuffer_SetFrequency, "s s", true},
+    {0x001f8fa0u, "IDirectSoundBuffer_SetMixBins", (void *)&Voice_SetMixBins, "s s", true},
+    {0x001f9e5eu, "IDirectSoundBuffer_SetBufferData", (void *)&IDirectSoundBuffer_SetBufferData, "s s s", true},
+    {0x001f90b0u, "IDirectSoundBuffer_Lock", (void *)&IDirectSoundBuffer_Lock, "s s s s s s s s", true},
+    {0x001f84abu, "IDirectSoundBuffer_Unlock", (void *)&IDirectSoundBuffer_Unlock, "s s s s s", true},
+    {0x001f8ffcu, "IDirectSoundBuffer_Stop", (void *)&IDirectSoundBuffer_Stop, "s", true},
+    {0x001f9783u, "IDirectSoundBuffer_SetMaxDistance", (void *)&IDirectSoundBuffer_SetMaxDistance, "s s s", true},
+    {0x001f97a7u, "IDirectSoundBuffer_SetMinDistance", (void *)&IDirectSoundBuffer_SetMinDistance, "s s s", true},
+    {0x001f97cbu, "IDirectSoundBuffer_SetPosition", (void *)&IDirectSoundBuffer_SetPosition, "s s s s s", true},
+    {0x001f9800u, "IDirectSoundBuffer_SetVelocity", (void *)&IDirectSoundBuffer_SetVelocity, "s s s s s", true},
+    {0x001f9835u, "IDirectSoundBuffer_SetDistanceFactor", (void *)&IDirectSoundBuffer_SetDistanceFactor, "s s s", true},
+    {0x001f9859u, "IDirectSoundBuffer_SetRolloffFactor", (void *)&IDirectSoundBuffer_SetRolloffFactor, "s s s", true},
+    {0, nullptr, nullptr, "", false},
+};
 const Hle *hle_dsound_table_aux(const char *xbe, size_t *count)
 {
     if (!strcmp(xbe, "NinjaTomoe")) {
@@ -406,6 +442,10 @@ const Hle *hle_dsound_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOA3")) {
         *count = sizeof kAuxDsoundDOA3 / sizeof kAuxDsoundDOA3[0] - 1;
         return kAuxDsoundDOA3;
+    }
+    if (!strcmp(xbe, "DOAX")) {
+        *count = sizeof kAuxDsoundDOAX / sizeof kAuxDsoundDOAX[0] - 1;
+        return kAuxDsoundDOAX;
     }
     *count = 0;
     return nullptr;

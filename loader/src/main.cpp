@@ -917,6 +917,7 @@ int run(void *reserve, unsigned reserve_size)
     if (profile && !xd3d::install_d3d_hooks(*profile)) return 1;
     if (profile && !install_fiber_switch(*profile)) return 1;
     if (profile && !install_save_console_id(*profile)) return 1;
+    if (profile && !install_cri_lock(*profile)) return 1;
     if (profile && !g_cfg.no_rdtsc && !install_rdtsc_emulation(*profile)) return 1;
     // What this program gets: one table for every program (game_features.cpp)
     const Patches pt = patches_for(profile);

@@ -188,6 +188,24 @@ struct LockedBox { // D3DLOCKED_BOX
     void *pBits;
 };
 
+struct VolumeDesc { // D3DVOLUME_DESC
+    uint32_t Format, Type, Usage, Size, Width, Height, Depth;
+};
+
+// 0x1BA150; Depth halves with the levels as the sides do. The stage code that asks (0x1269C0) does not look at the answer.
+HRESULT __stdcall VolumeTexture_GetLevelDesc(PixelContainer *pThis, uint32_t Level, VolumeDesc *pDesc)
+{
+    DTRACE("%p, %u, %p", pThis, Level, pDesc);
+    uint32_t w, h, d, levels, pitch;
+    pixel_container_dims(pThis, &w, &h, &d, &levels);
+    texture_level_offset(pThis, 0, Level, &pitch, &w, &h);
+    d = d >> Level ? d >> Level : 1;
+    const uint32_t fmt = (pThis->Format >> FMT_FORMAT_SHIFT) & 0xFF;
+    const uint32_t rows = format_info(fmt).compressed ? (h + 3) / 4 : h;
+    *pDesc = {fmt, 4 /* D3DRTYPE_VOLUMETEXTURE */, 0, pitch * rows * d, w, h, d};
+    return D3D_OK;
+}
+
 HRESULT __stdcall VolumeTexture_LockBox(PixelContainer *pThis, uint32_t Level, LockedBox *pLockedVolume, const void *pBox, uint32_t Flags)
 {
     DTRACE("%p, %u, %p, %p, 0x%x", pThis, Level, pLockedVolume, pBox, Flags);
@@ -339,6 +357,7 @@ static const Hle kTable[] = { // found by name (tools/gen_aux_tables.py)
     HN(0x00000000, "D3DDevice_CreateVolumeTexture", CreateVolumeTexture, "s s s s s s s s", true),
     HN(0x00000000, "D3DVertexBuffer_Lock", VertexBuffer_Lock, "s s s s s", true),
     HN(0x00000000, "D3DTexture_GetSurfaceLevel", Texture_GetSurfaceLevel, "s s s", true),
+    HN(0x00000000, "D3DVolumeTexture_GetLevelDesc", VolumeTexture_GetLevelDesc, "s s s", true),
     HN(0x00000000, "D3DVolumeTexture_LockBox", VolumeTexture_LockBox, "s s s s s", true),
     HN(0x00000000, "D3DDevice_SetIndices", SetIndices, "s s", true),
     HN(0x00000000, "D3DDevice_GetBackBuffer", GetBackBuffer, "s s s", true),

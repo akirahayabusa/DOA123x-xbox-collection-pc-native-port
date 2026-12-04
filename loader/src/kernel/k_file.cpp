@@ -800,6 +800,23 @@ NTSTATUS __stdcall NtDeviceIoControlFile(HANDLE FileHandle, HANDLE Event, void *
             info = 32;
         }
     }
+    // The disc drive, which is the game folder: IOCTL_SCSI_PASS_THROUGH_DIRECT with MODE SENSE (10) of page 0x3E, the Xbox
+    // drive's own. XapiInitProcess asks it in a program allowed on disc only (Dead or Alive Xtreme Beach Volleyball, 0x1863FB)
+    // and goes to the dashboard without an answer. Request: +8 data in, +12 length, +20 buffer, +28 command.
+    if (known && part < 0 && IoControlCode == 0x4D014 && InputBufferLength >= 0x2C && lower(hi.xbox_path).find("cdrom0") != std::string::npos) {
+        const uint8_t *in = (const uint8_t *)InputBuffer;
+        const uint32_t len = *(const uint32_t *)(in + 12);
+        uint8_t *data = *(uint8_t *const *)(in + 20);
+        if (in[8] == 1 && in[28] == 0x5A && (in[30] & 0x3F) == 0x3E && len >= 0x1C && data) {
+            memset(data, 0, len);
+            data[1] = 0x1A;            // what follows, after an 8-byte header
+            data[8] = 0x3E, data[9] = 0x12;
+            data[10] = 1;              // the game partition is selected
+            data[11] = 1;              // an Xbox game disc
+            data[12] = 1;              // it is authenticated
+            s = XSTATUS_SUCCESS;
+        }
+    }
     logf("[k] NtDeviceIoControlFile('%s', ioctl 0x%x, in %p/%u, out %p/%u) -> 0x%08x%s", known ? hi.xbox_path.c_str() : "?",
          IoControlCode, InputBuffer, InputBufferLength, OutputBuffer, OutputBufferLength, s,
          s == XSTATUS_INVALID_DEVICE_REQUEST ? "  <not implemented>" : "");
