@@ -1,6 +1,6 @@
 [简体中文](README.md) | **English**
 
-# Dead or Alive · native PC port (test version)
+# Dead or Alive · native PC port
 
 An unofficial native Windows port of the four Dead or Alive games for the original Xbox:
 
@@ -16,24 +16,40 @@ controllers are implemented anew. It is not an emulator, and it changes no game 
 
 **You need your own copy of the games.** There is no game program or data here, and no code from the Microsoft XDK.
 
-## What works
+## Features of the full release
 
-- High rendering resolutions, FXAA / MSAA, anisotropic filtering; window, borderless and exclusive fullscreen.
-- A player for each controller, up to four; player 1's and player 2's buttons can be changed apart and the two swapped with one click; the
-  launcher shows which controller is whose.
-- Two players on one keyboard: player 1 on WASD, player 2 on the arrow keys; the keys can be changed.
-- The launcher installs the games from disc images and looks after the saves (backup, restore, import). Chinese and English.
-- The four games share one folder of saves as on the console, so DOA2U finds DOA3's and DOAX's.
+This is everything the full release will have. What is marked "in development" is not in the present version and comes with later ones.
 
-## This is a test version
+**Games**
 
-- All four games can be played and every mode was entered, but **none has been played to the end**, and the pictures were not compared one by
-  one with the console's.
-- The reverb is approximate and nobody has listened through the sound yet; **real controllers were hardly tested**: please report wrong buttons
-  or rumble.
-- **Online play is not supported yet.**
-- Only the US images listed below are supported.
-- Tested on one PC with Windows 11 and an RTX 3060. Integrated graphics, AMD cards and Windows 10 were not tested.
+- One launcher for all four games, installed from your own disc images, switched at any time. With either disc of Ultimate both 1 and 2 can be played.
+- All single-player and versus modes of the four games.
+- The games share their saves as on the console, so DOA2U finds DOA3's and DOAX's; saves can be backed up, restored and imported.
+- English and Japanese (the languages the games have).
+
+**Online play (in development)**
+
+- DOA1U and DOA2U over [Insignia](https://insignia.live): sign-in, lobbies, matchmaking and fights, together with players on the console. DOA3 and
+  DOAX never had online play.
+
+**Picture**
+
+- Rendering at several times the original resolution; FXAA, MSAA, anisotropic filtering.
+- Window, borderless and exclusive fullscreen; 16:9 and 4:3; brightness and gamma.
+- The original speed at 60 frames a second, low-latency presentation; shaders made ahead, against stutter at a first visit to a scene.
+- 16:10, 21:9 and other wide screens (in development).
+- The picture matched to the console's scene by scene (in development).
+
+**Sound**
+
+- Stereo, Dolby Surround and multichannel output.
+- Each stage's reverb from the games' own effect programs (in development).
+
+**Controls**
+
+- Up to four players, one for each controller: Xbox, PlayStation, Switch Pro, Joy-Con and DirectInput controllers, with rumble.
+- Player 1's and player 2's buttons changed apart and swapped with one click; the launcher shows live which controller is whose.
+- Two players on one keyboard, player 1 on WASD and player 2 on the arrow keys; the keys can be changed.
 
 ## How to use
 
