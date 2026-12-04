@@ -571,7 +571,7 @@ bool parse_args()
     size_t slash = target.find_last_of(L"\\/");
     g_cfg.game_dir = slash == std::wstring::npos ? L"." : target.substr(0, slash);
     if (g_cfg.hdd_dir.empty()) g_cfg.hdd_dir = g_cfg.port_dir + L"\\savedata";
-    if (g_cfg.log_path.empty()) g_cfg.log_path = g_cfg.port_dir + L"\\black.log";
+    if (g_cfg.log_path.empty()) g_cfg.log_path = g_cfg.port_dir + (g_cfg.doa_program ? L"\\hayabusa.log" : L"\\black.log");
     settings_load(); // black.ini in the port folder; flags given above keep their values
     if (g_cfg.symbols_path.empty() && GetFileAttributesW(L"notes\\functions.csv") != INVALID_FILE_ATTRIBUTES)
         g_cfg.symbols_path = L"notes\\functions.csv";
@@ -830,6 +830,7 @@ int run(void *reserve, unsigned reserve_size)
     if (g_exit_event) CloseHandle(CreateThread(nullptr, 0, exit_watchdog, nullptr, 0, nullptr));
     logc("BLACK loader " BLACK_VERSION " (blackrt) - XBE %s, hdd %s, log %s%s%s", narrow(g_cfg.xbe_path).c_str(), narrow(g_cfg.hdd_dir).c_str(),
          narrow(g_cfg.log_path).c_str(), g_cfg.trace ? ", trace" : "", g_cfg.strict ? ", strict" : "");
+    if (g_cfg.doa_program) logc("Dead or Alive PC port " DOA_VERSION ", settings in hayabusa.ini");
     logf("address-space stub: reserve %p + 0x%x", reserve, reserve_size);
     // What black.ini (the launcher's pages) and the command line set, as read: the launcher's choices can be checked here
     logf("settings: render %s, scale %.2f, aa %d, seamfill %d, effectsnative %d, shadow %d, vsync %d, perfhud %d, aniso %d, widescreen %d, fullscreen %d, "
@@ -1034,6 +1035,7 @@ extern "C" __declspec(dllexport) int __cdecl BlackMain(void *reserve, unsigned r
 extern "C" __declspec(dllexport) int __cdecl BlackMainFor(void *reserve, unsigned reserve_size, int game)
 {
     g_stub_game = game >= kStubBlack && game <= kStubDoa ? game : kStubAny;
+    g_cfg.doa_program = g_stub_game == kStubDoa;
     return BlackMain(reserve, reserve_size);
 }
 

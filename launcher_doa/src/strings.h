@@ -270,6 +270,7 @@ enum class Str {
     PadExtra,
     PadTry,
     PadStick,
+    AboutSourceLabel,
     Count
 };
 

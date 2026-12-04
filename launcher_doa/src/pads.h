@@ -17,6 +17,6 @@ struct Pad {
 constexpr uint32_t kStick = 1u << 31;
 
 void start(int virtual_pads = 0); // the first time the page is shown; virtual_pads: tests (sdlpad.h)
-std::vector<Pad> poll(bool each, bool swap); // black.ini pad_ports, pad_swap; in the players' order
+std::vector<Pad> poll(bool each, bool swap); // hayabusa.ini pad_ports, pad_swap; in the players' order
 
 } // namespace pads

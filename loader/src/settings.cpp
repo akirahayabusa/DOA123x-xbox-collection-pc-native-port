@@ -17,7 +17,11 @@
 
 namespace {
 
-std::wstring ini_file() { return g_cfg.port_dir.empty() ? L"black.ini" : g_cfg.port_dir + L"\\black.ini"; }
+std::wstring ini_file() // Ninja Gaiden's programs keep the first port's name: their players have the file
+{
+    const wchar_t *name = g_cfg.doa_program ? L"hayabusa.ini" : L"black.ini";
+    return g_cfg.port_dir.empty() ? name : g_cfg.port_dir + L"\\" + name;
+}
 std::set<std::string> g_cli; // keys given on the command line
 std::map<std::string, std::string> g_base; // each key's line as the settings stood once loaded (settings_save)
 std::mutex g_lock;           // the menu (window thread) and the exit path may both save

@@ -22,7 +22,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # The version block in each program's Properties > Details (version.rc.in): product, version, description.
-set(DOA_VERSION_STRING "0.1.0") # Dead or Alive.exe and its launcher
+set(DOA_VERSION_STRING "0.1.0-t1") # Dead or Alive.exe and its launcher; -tN: a test version
 function(ngb_version_info target type desc file)
   set(NGB_RC_TYPE ${type})
   set(NGB_RC_DESC "${desc}")
@@ -34,9 +34,10 @@ function(ngb_version_info target type desc file)
   set(NGB_RC_NUMBERS "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},${NGB_VERSION_TWEAK}")
   if(target MATCHES "doa") # Dead or Alive's programs: their own name and number
     set(NGB_RC_PRODUCT "Dead or Alive PC Native Port")
-    set(NGB_RC_COMMENTS "Fan-made native PC port")
+    set(NGB_RC_COMMENTS "Fan-made native PC port; https://github.com/akirahayabusa/doa-pc-native-port")
     set(NGB_RC_VERSION "${DOA_VERSION_STRING}")
-    string(REPLACE "." "," NGB_RC_NUMBERS "${DOA_VERSION_STRING},0")
+    string(REGEX REPLACE "-.*" "" NGB_RC_NUMBERS "${DOA_VERSION_STRING}")
+    string(REPLACE "." "," NGB_RC_NUMBERS "${NGB_RC_NUMBERS},0")
   endif()
   configure_file("${CMAKE_CURRENT_SOURCE_DIR}/version.rc.in" "${CMAKE_CURRENT_BINARY_DIR}/version_${target}.rc" @ONLY)
   target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version_${target}.rc")
@@ -133,7 +134,7 @@ add_library(blackrt SHARED
 )
 target_include_directories(blackrt PRIVATE src)
 target_compile_definitions(blackrt PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE
-  BLACK_VERSION="${NGB_VERSION_STRING}")
+  BLACK_VERSION="${NGB_VERSION_STRING}" DOA_VERSION="${DOA_VERSION_STRING}")
 target_compile_options(blackrt PRIVATE /W3 /utf-8 /EHsc)
 target_link_libraries(blackrt PRIVATE ntdll bcrypt d3d9 d3dcompiler windowscodecs ole32 user32 gdi32 winmm dbghelp advapi32 shell32 pdh dxgi psapi ws2_32 iphlpapi)
 

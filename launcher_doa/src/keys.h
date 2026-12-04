@@ -1,5 +1,5 @@
 #pragma once
-// Keys for the Controls page: the same black.ini spelling as the game program (loader input/bindings.cpp ini_name /
+// Keys for the Controls page: the same hayabusa.ini spelling as the game program (loader input/bindings.cpp ini_name /
 // parse_key) and the same default layout (loader input/padkeys.cpp kDefaults), so what the page writes the game reads.
 #include <windows.h>
 

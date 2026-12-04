@@ -213,10 +213,10 @@ const Pair kText[(int)Str::Count] = {
     {L"GNU 通用公共许可证第 2 版或更新版本（见 LICENSE）", L"GNU General Public License, version 2 or later (see LICENSE)"},
     {L"法律声明", L"Legal"},
     {L"本项目与 Koei Tecmo、Team NINJA 及 Microsoft 无关，也未获其认可。Dead or Alive 是 Koei Tecmo 的商标，Xbox 是 Microsoft 的商标。"
-     L"本程序不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。",
+     L"本程序不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。背景图是游戏截图，版权属于 Koei Tecmo。请使用自己合法取得的游戏。",
      L"This project is not affiliated with or endorsed by Koei Tecmo, Team NINJA or Microsoft. Dead or Alive "
      L"is a trademark of Koei Tecmo; Xbox is a trademark of Microsoft. This program contains no game code or "
-     L"data and no code from the Microsoft Xbox Development Kit. Please use your own legally obtained copy of "
+     L"data and no code from the Microsoft Xbox Development Kit. The backgrounds are screenshots of the games, copyright Koei Tecmo. Please use your own legally obtained copy of "
      L"the game."},
     {L"缓存", L"Cache"},
     {L"按窗口大小柔化边缘，几乎不耗性能", L"edges smoothed at the window\u2019s size, almost free"},
@@ -562,6 +562,7 @@ const Pair kText[(int)Str::Count] = {
     {L"超过四个，不用", L"more than four: not used"},
     {L"按一下试试", L"press a button"},
     {L"摇杆", L"stick"},
+    {L"源码与下载", L"Source, releases"},
 };
 
 } // namespace

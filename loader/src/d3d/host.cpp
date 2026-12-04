@@ -957,7 +957,8 @@ std::string device_failure_text()
         en += "Update or reinstall the graphics driver (from the card maker's site); on a laptop, check that the graphics card is "
               "not disabled; if this is a Remote Desktop session, run the game on the PC itself.\n";
     }
-    return zh + "\n日志：black.log\n\n---\n\n" + en + "\nLog: black.log";
+    const std::string log = narrow(g_cfg.log_path.substr(g_cfg.log_path.find_last_of(L"\\/") + 1));
+    return zh + "\n日志：" + log + "\n\n---\n\n" + en + "\nLog: " + log;
 }
 HRESULT test_cooperative_level() { return (HRESULT)SendMessageW(g_hwnd, WM_APP_DEVICE, kDeviceTest, 0); }
 bool recreate_device() { return SendMessageW(g_hwnd, WM_APP_DEVICE, kDeviceRecreate, 0) != 0; }
