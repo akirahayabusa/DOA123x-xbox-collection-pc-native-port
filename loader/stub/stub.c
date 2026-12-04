@@ -9,13 +9,13 @@
  * it creates the process heap, the main stack or anything else, so the range is guaranteed free.
  * Ninja Gaiden Black: image 0x10000-0xE17000 (size_of_image 0xE07000); Ninja Gaiden (2004) title update 1.06.04:
  * 0x10000-0xE9D000 (size_of_image 0xE8C020), so the reserve is 0xEA0000 (only address space: the pages are
- * committed when touched).
+ * committed when touched). Dead or Alive Ultimate's DOA2.xbe is larger still, 0x10000-0x106DAE0: 0x1070000.
  * blackrt.dll (loaded through the import table) copies the XBE over this whole image, including these
  * PE headers and this code, so nothing here may run after BlackMain is entered. BlackMain never returns.
  */
 #include <windows.h>
 
-#define XBOX_RESERVE_SIZE 0x00EA0000u
+#define XBOX_RESERVE_SIZE 0x01070000u
 
 static unsigned char g_xbox_image_reserve[XBOX_RESERVE_SIZE];
 

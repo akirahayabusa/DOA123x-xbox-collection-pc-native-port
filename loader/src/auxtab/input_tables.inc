@@ -103,6 +103,33 @@ static const Hle kAuxInputXOD[] = {
     {0x00145923u, "XInitDevices", (void *)&XInitDevices, "s s", false}, // jmp thunk to 0x00144040
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxInputDOA2[] = {
+    {0x003b87b3u, "XInitDevices", (void *)&XInitDevices, "s s", false},
+    {0x003b9935u, "XGetDeviceChanges", (void *)&XGetDeviceChanges, "s s s", true},
+    {0x003b9e12u, "XInputOpen", (void *)&XInputOpen, "s s s s", true},
+    {0x003b9e68u, "XInputClose", (void *)&XInputClose, "s", false},
+    {0x003ba04cu, "XInputGetState", (void *)&XInputGetState, "s s", true},
+    {0x003ba0bfu, "XInputSetState", (void *)&XInputSetState, "s s", true},
+    {0x003b9913u, "XGetDevices", (void *)&XGetDevices, "s", true},
+    {0x003ba402u, "XGetDeviceEnumerationStatus", (void *)&XGetDeviceEnumerationStatus, "", true},
+    {0x003b9e74u, "XInputGetCapabilities", (void *)&XInputGetCapabilities, "s s", true},
+    {0x003b990eu, "XInitDevices", (void *)&XInitDevices, "s s", false}, // jmp thunk to 0x003b87b3
+    {0, nullptr, nullptr, "", false},
+};
+static const Hle kAuxInputDOA1[] = {
+    {0x002229b3u, "XInitDevices", (void *)&XInitDevices, "s s", false},
+    {0x00223cb4u, "XGetDeviceChanges", (void *)&XGetDeviceChanges, "s s s", true},
+    {0x00224191u, "XInputOpen", (void *)&XInputOpen, "s s s s", true},
+    {0x002241e7u, "XInputClose", (void *)&XInputClose, "s", false},
+    {0x002243cbu, "XInputGetState", (void *)&XInputGetState, "s s", true},
+    {0x0022443eu, "XInputSetState", (void *)&XInputSetState, "s s", true},
+    {0x00224471u, "XInputPoll", (void *)&XInputPoll, "s", true},
+    {0x00223c92u, "XGetDevices", (void *)&XGetDevices, "s", true},
+    {0x00224803u, "XGetDeviceEnumerationStatus", (void *)&XGetDeviceEnumerationStatus, "", true},
+    {0x002241f3u, "XInputGetCapabilities", (void *)&XInputGetCapabilities, "s s", true},
+    {0x00223c8du, "XInitDevices", (void *)&XInitDevices, "s s", false}, // jmp thunk to 0x002229b3
+    {0, nullptr, nullptr, "", false},
+};
 const Hle *hle_input_table_aux(const char *xbe, size_t *count)
 {
     if (!strcmp(xbe, "NinjaTomoe")) {
@@ -140,6 +167,14 @@ const Hle *hle_input_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "XOD")) {
         *count = sizeof kAuxInputXOD / sizeof kAuxInputXOD[0] - 1;
         return kAuxInputXOD;
+    }
+    if (!strcmp(xbe, "DOA2")) {
+        *count = sizeof kAuxInputDOA2 / sizeof kAuxInputDOA2[0] - 1;
+        return kAuxInputDOA2;
+    }
+    if (!strcmp(xbe, "DOA1")) {
+        *count = sizeof kAuxInputDOA1 / sizeof kAuxInputDOA1[0] - 1;
+        return kAuxInputDOA1;
     }
     *count = 0;
     return nullptr;

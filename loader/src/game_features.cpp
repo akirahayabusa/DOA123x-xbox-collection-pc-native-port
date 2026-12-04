@@ -19,6 +19,8 @@ bool running_unknown() { return !g_cfg.profile; }
 //  saved volumes                 x                            x
 //  Live boxes cancel (2)         Ngb                          Ng04        Ng04
 //
+// Dead or Alive Ultimate's programs: none of these.
+//
 // (1) where the build's address of it is known (BuildProfile::aspect_const, ::wide2d)
 // (2) only when the port's own Xbox Live dashboard cannot run (main.cpp)
 Patches patches_for(const BuildProfile *p)
@@ -28,7 +30,8 @@ Patches patches_for(const BuildProfile *p)
     r.black = p->game == Game::Black;
     r.aspect = p->aspect_const != 0;
     r.hud_probe = p->wide2d != nullptr;
-    r.cpu_textures = p->game != Game::Black;
+    const bool doa = p->game == Game::DeadOrAlive1 || p->game == Game::DeadOrAlive2;
+    r.cpu_textures = p->game != Game::Black && !doa; // a function of Ninja Gaiden's engine
     const bool main = p->program == Program::Main;
     switch (p->game) {
     case Game::NinjaGaidenBlack:
@@ -40,6 +43,8 @@ Patches patches_for(const BuildProfile *p)
         break;
     case Game::Black:
     case Game::XboxDashboard:
+    case Game::DeadOrAlive1:
+    case Game::DeadOrAlive2:
         break;
     }
     return r;

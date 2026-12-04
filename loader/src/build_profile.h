@@ -42,6 +42,8 @@ enum class Game : uint8_t {
     NinjaGaidenBlack, // Ninja Gaiden Black (忍者龙剑传 黑之章) and the builds patched from it
     NinjaGaiden2004,  // Ninja Gaiden (2004)
     XboxDashboard,    // the console's Xbox Live dashboard
+    DeadOrAlive1,     // Dead or Alive 1 Ultimate (2004; Doa1.xbe on either disc of Dead or Alive Ultimate)
+    DeadOrAlive2,     // Dead or Alive 2 Ultimate (DOA2.xbe) and the discs' boot program, which starts either game
 };
 // Which of its game's programs a build is: the game itself or a program it launches
 enum class Program : uint8_t {
@@ -51,6 +53,7 @@ enum class Program : uint8_t {
     Downloader, // Ninja Gaiden 2004's Xbox Live content downloader
     Updater,    // Ninja Gaiden 2004's Xbox Live title updater
     Dashboard,  // the Xbox Live dashboard
+    Boot,       // Dead or Alive Ultimate's default.xbe: no libraries but XAPI, starts DOA2.xbe or Doa1.xbe
 };
 
 struct BuildProfile {
@@ -321,13 +324,46 @@ inline const BuildProfile kProfileXod = {
     0x001439FC, 0, 0, kXodQpc, 1, 0x0007BA16, "XOD", L"Xbox Live",
 };
 
+// DEAD OR ALIVE ULTIMATE (title 54430006, XBEs of 2004-09/10; XDK 5849, plain D3D8 / DSOUND: tables by name,
+// tools/gen_aux_tables.py "DOA2" / "DOA1"). Each of the two discs has all of it: the same files but for the XBEs'
+// signatures and certificates and a marker file, doa1.txt or doa2.txt, which tells default.xbe the game to start
+// (docs/00, docs/01 of the DOA port project). The hashes here are disc 2's, disc 1's are aliases below. Initializer
+// tables from _rtinit / _cinit; rdtsc only in QueryPerformanceCounter; both games run on XAPI fibers.
+inline const uint32_t kDoa2Qpc[] = {0x002BAD6F};
+inline const BuildProfile kProfileDoa2 = {
+    "DEAD OR ALIVE ULTIMATE: DOA2.xbe (Dead or Alive 2 Ultimate)",
+    "30d5bd3ff363afb72ea4d5058537013e284df0930f1921d345aeaf44af288a0c",
+    0x54430006, 46, Game::DeadOrAlive2, Program::Main,
+    {{0x497580, 0x49758C}, {0x497590, 0x4976B0}, {0x4976B4, 0x4976CC}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x003B845C, 0x002BB809, 0x00F2A4C0, kDoa2Qpc, 1, 0x002BAD6F, "DOA2", L"Dead or Alive 2 Ultimate",
+};
+inline const uint32_t kDoa1Qpc[] = {0x000ADB82};
+inline const BuildProfile kProfileDoa1 = {
+    "DEAD OR ALIVE ULTIMATE: Doa1.xbe (Dead or Alive 1 Ultimate)",
+    "938b6017aecbecacec39ddee93c8faa91d2fbacd972a317606ee7562c7653108",
+    0x54430006, 109, Game::DeadOrAlive1, Program::Main,
+    {{0x2B2280, 0x2B228C}, {0x2B2290, 0x2B22D0}, {0x2B22D4, 0x2B22EC}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x0022265C, 0x000ADB02, 0x0096FA28, kDoa1Qpc, 1, 0x000ADB82, "DOA1", L"Dead or Alive 1 Ultimate",
+};
+inline const BuildProfile kProfileDoaBoot = {
+    "DEAD OR ALIVE ULTIMATE: default.xbe (starts DOA2.xbe or Doa1.xbe)",
+    "07e468c8e535696e69764404427729a11b41fe21233695bb227bcb1ff97fa288",
+    0x54430006, 26, Game::DeadOrAlive2, Program::Boot,
+    {{0, 0}, {0, 0}, {0, 0}},
+    {nullptr},
+    0, 0, 0, nullptr, 0, 0, "DOABOOT", L"Dead or Alive Ultimate", // no tables of that name: no library section to hook
+};
+
 inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurricaneX21, &kProfileNgbUs,
                                                 &kProfileNgbHurricaneJp, &kProfileNgbBasicX2, &kProfileNinjaTomoe, &kProfileNinjaTrilogy,
                                                 &kProfileNinjaFCJ, &kProfileNinjaFCU, &kProfileNg04Tu,
                                                 &kProfileNg04Tomoe, &kProfileNg04Trilogy, &kProfileNg04Disc,
                                                 &kProfileNgbUsRetail, &kProfileNinjaTomoeRetail, &kProfileNinjaTrilogyRetail,
                                                 &kProfileNg04Downloader, &kProfileNg04DownloaderTu,
-                                                &kProfileNg04Updater, &kProfileXod};
+                                                &kProfileNg04Updater, &kProfileXod,
+                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot};
 
 // Ninja Gaiden 2004's disc as Redump has it ("Ninja Gaiden (USA, Asia) (En,Ja)", the user's, 2026-11-01): the same
 // build 1.02.04 as the files above (same time stamp and sections) but each program without the one byte those carry in
@@ -343,6 +379,10 @@ inline const struct {
     {"a8f6a2e484024a9ac6b3a156d3b1b7b5b67ddd3d8407648c9e1f81e5f2d30391", &kProfileNg04Tomoe},
     {"e4fcb8ace1f73172633991c8ddacb924700abe7639a3efd6f3195e2d320343ee", &kProfileNg04Trilogy},
     {"1023bafc5362928eee2a6429c86dcb5bb91c3aa03e58392e81f3def6ad4d56c8", &kProfileNg04Updater},
+    // Dead or Alive Ultimate's disc 1: disc 2's programs signed again (header and certificate only)
+    {"33d1088d4413615be9056d6c0c4865df1fb4c51fa47162d4262792e327f4ffbe", &kProfileDoa2},
+    {"8d4c14a7443f6d3aca4577fde7759abbb9863aeb97833f7f8af0054b59d40787", &kProfileDoa1},
+    {"7d449965fd0a46f64befaad699efea62ccb3b7c9f700497ff6eea726390aad2e", &kProfileDoaBoot},
 };
 
 // The profile whose SHA-256 matches (or an alias's), or nullptr for an unknown build.
