@@ -93,6 +93,7 @@ Hosting · The lobby (the speaker icon by the name: a headset, voice chat)
 - DOA1U and DOA2U over [Insignia](https://insignia.live): sign-in, quick match, OptiMatch, hosting, friends and world rankings, together with players
   on the console and in xemu. DOA3 and DOAX never had online play.
 - Voice chat: the PC's microphone and speakers as the Xbox headset, with a choice of microphone and output device.
+- The port opened by itself: while online the router (UPnP) is asked to forward Xbox Live's port to this PC; two PCs behind one router reach each other too.
 - Getting ready in the launcher: make and register a console, import the console and accounts from the Ninja Gaiden Black port or xemu, open the
   Xbox Live dashboard, choose DNS, check the network.
 - The title update Insignia asks for at the first sign-in is downloaded and installed by the game itself; the updated games run from then on.
@@ -123,7 +124,7 @@ Hosting · The lobby (the speaker icon by the name: a headset, voice chat)
 
 ## How to use
 
-1. Download **[doa-pc-1.0.0-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.0-win32.zip)** (5 MB) and unpack it to a folder that can be written
+1. Download **[doa-pc-1.0.1-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.1-win32.zip)** (5 MB) and unpack it to a folder that can be written
    to (not `Program Files`).
 2. Run `Dead or Alive PC Launcher.exe` and choose the game at the top left.
 3. On the Install page choose your own original US retail disc image (`.iso`). Ultimate has two discs; with either one installed both DOA1U and DOA2U can be played.

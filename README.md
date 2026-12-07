@@ -93,6 +93,7 @@
 - DOA1U、DOA2U 通过 [Insignia](https://insignia.live) 联网：登录、快速匹配、条件搜房、建房对战、好友、世界排行，和原机、xemu 玩家一起玩。
   DOA3 和 DOAX 原版就没有联网功能。
 - 语音聊天：电脑的麦克风和扬声器当 Xbox 耳机用，可以选用哪个麦克风和输出设备。
+- 自动开端口：联网时请路由器（UPnP）把 Xbox Live 端口转到这台电脑；同一个路由器后面的两台电脑也能互相连上。
 - 启动器里完成联网准备：新建并注册主机、从《忍者龙剑传 黑之章》移植或 xemu 导入主机和账号、打开 Xbox Live 仪表盘、选择 DNS、检查网络。
 - 游戏更新：第一次登录时 Insignia 要求的标题更新由游戏自己下载安装，之后自动运行更新后的版本。
 
@@ -122,7 +123,7 @@
 
 ## 使用
 
-1. 下载 **[doa-pc-1.0.0-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.0-win32.zip)**（5 MB），解压到一个能写入的文件夹（不要放在 `Program Files`）。
+1. 下载 **[doa-pc-1.0.1-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.1-win32.zip)**（5 MB），解压到一个能写入的文件夹（不要放在 `Program Files`）。
 2. 运行 `Dead or Alive PC Launcher.exe`，左上角选游戏。
 3. 在「安装」页选你自己的美版零售原版光盘镜像（`.iso`）。终极版有两张光盘，装任意一张，DOA1U 和 DOA2U 就都能玩。
 4. 按「开始游戏」。`Alt+Enter` 切换窗口和全屏。
