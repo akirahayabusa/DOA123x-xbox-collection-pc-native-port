@@ -569,6 +569,140 @@ static const Hle kAuxNgbextraDOAX[] = {
     {0x001e47d0u, "D3DDevice_EndVisibilityTest", (void *)&EndVisibilityTest, "s", true},
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxNgbextraDOAUP[] = {
+    {0x0003cae0u, "D3DDevice_SetRenderState_EdgeAntiAlias", (void *)&SetRenderState_EdgeAntiAlias, "s", false},
+    {0x0003cb20u, "D3DDevice_SetRenderState_ShadowFunc", (void *)&SetRenderState_ShadowFunc, "s", false},
+    {0x0003cb60u, "D3DDevice_SetRenderState_FogColor", (void *)&SetRenderState_FogColor, "s", false},
+    {0x0003cbb0u, "D3DDevice_SetRenderState_CullMode", (void *)&SetRenderState_CullMode, "s", false},
+    {0x0003cc20u, "D3DDevice_SetRenderState_FrontFace", (void *)&SetRenderState_FrontFace, "s", false},
+    {0x0003da30u, "D3DDevice_SetRenderState_ZEnable", (void *)&SetRenderState_ZEnable, "s", false},
+    {0x0003cd00u, "D3DDevice_SetRenderState_LineWidth", (void *)&SetRenderState_LineWidth, "s", false},
+    {0x0003cd70u, "D3DDevice_SetRenderState_Dxt1NoiseEnable", (void *)&SetRenderState_Dxt1NoiseEnable, "s", false},
+    {0x0003dbd0u, "D3DDevice_SetRenderState_YuvEnable", (void *)&SetRenderState_YuvEnable, "s", false},
+    {0x0003dc00u, "D3DDevice_SetRenderState_OcclusionCullEnable", (void *)&SetRenderState_OcclusionCullEnable, "s", false},
+    {0x0003dc70u, "D3DDevice_SetRenderState_StencilCullEnable", (void *)&SetRenderState_StencilCullEnable, "s", false},
+    {0x0003dce0u, "D3DDevice_SetRenderState_RopZCmpAlwaysRead", (void *)&SetRenderState_RopZCmpAlwaysRead, "s", false},
+    {0x0003dd00u, "D3DDevice_SetRenderState_RopZRead", (void *)&SetRenderState_RopZRead, "s", false},
+    {0x0003dd20u, "D3DDevice_SetRenderState_DoNotCullUncompressed", (void *)&SetRenderState_DoNotCullUncompressed, "s", false},
+    {0x0003cdf0u, "D3DDevice_SetRenderState_ZBias", (void *)&SetRenderState_ZBias, "s", false},
+    {0x0003dd40u, "D3DDevice_SetRenderState_MultiSampleMode", (void *)&SetRenderState_MultiSampleMode, "s", false},
+    {0x0003dd70u, "D3DDevice_SetRenderState_MultiSampleRenderTargetMode", (void *)&SetRenderState_MultiSampleRenderTargetMode, "s", false},
+    {0x0003dda0u, "D3DDevice_SetRenderState_MultiSampleAntiAlias", (void *)&SetRenderState_MultiSampleAntiAlias, "s", false},
+    {0x0003de20u, "D3DDevice_SetRenderState_MultiSampleMask", (void *)&SetRenderState_MultiSampleMask, "s", false},
+    {0x0003de70u, "D3DDevice_SetRenderState_SampleAlpha", (void *)&SetRenderState_SampleAlpha, "s", false},
+    {0x0003ce70u, "D3DDevice_SetRenderState_LogicOp", (void *)&SetRenderState_LogicOp, "s", false},
+    {0x0003ced0u, "D3DDevice_SetRenderState_FillMode", (void *)&SetRenderState_FillMode, "s", false},
+    {0x0003cf20u, "D3DDevice_SetRenderState_BackFillMode", (void *)&SetRenderState_BackFillMode, "s", false},
+    {0x0003cf80u, "D3DDevice_SetRenderState_TwoSidedLighting", (void *)&SetRenderState_TwoSidedLighting, "s", false},
+    {0x0003d000u, "D3DDevice_SetRenderState_VertexBlend", (void *)&SetRenderState_VertexBlend, "s", false},
+    {0x0003c7b0u, "D3DDevice_SetRenderState_PSTextureModes", (void *)&SetRenderState_PSTextureModes, "s", false},
+    {0x0003d050u, "D3DDevice_SetTextureState_TexCoordIndex", (void *)&SetTextureState_TexCoordIndex, "s s", false},
+    {0x0003d160u, "D3DDevice_SetTextureState_BumpEnv", (void *)&SetTextureState_BumpEnv, "s s s", false},
+    {0x0003d1d0u, "D3DDevice_SetTextureState_BorderColor", (void *)&SetTextureState_BorderColor, "s s", false},
+    {0x0003d210u, "D3DDevice_SetTextureState_ColorKeyColor", (void *)&SetTextureState_ColorKeyColor, "s s", false},
+    {0x0003c9a0u, "D3D_UpdateProjectionViewportTransform", (void *)&UpdateProjectionViewportTransform, "", false},
+    {0x00043890u, "D3D_BlockOnResource", (void *)&BlockOnResource, "s", false},
+    {0x00041050u, "D3DDevice_LoadVertexShader", (void *)&LoadVertexShader, "s s", false},
+    {0x000410b0u, "D3DDevice_SelectVertexShader", (void *)&SelectVertexShader, "s s", false},
+    {0x00041150u, "D3DDevice_SetShaderConstantMode", (void *)&SetShaderConstantMode, "s", false},
+    {0x0003e0e0u, "D3DDevice_BlockUntilVerticalBlank", (void *)&BlockUntilVerticalBlank, "", false},
+    {0x0007b534u, "XNetStartup", (void *)&XNetStartup, "s", true},
+    {0x0007b54bu, "WSAStartup", (void *)&XnetWsaStartup, "s s", true},
+    {0x00041f10u, "D3D_BlockOnResource", (void *)&BlockOnResource, "s", false}, // jmp thunk to 0x00043890
+    {0, nullptr, nullptr, "", false},
+};
+static const Hle kAuxNgbextraDOA2TU[] = {
+    {0x00349f20u, "D3DDevice_SetRenderState_EdgeAntiAlias", (void *)&SetRenderState_EdgeAntiAlias, "s", false},
+    {0x00349f60u, "D3DDevice_SetRenderState_ShadowFunc", (void *)&SetRenderState_ShadowFunc, "s", false},
+    {0x00349fa0u, "D3DDevice_SetRenderState_FogColor", (void *)&SetRenderState_FogColor, "s", false},
+    {0x00349ff0u, "D3DDevice_SetRenderState_CullMode", (void *)&SetRenderState_CullMode, "s", false},
+    {0x0034a060u, "D3DDevice_SetRenderState_FrontFace", (void *)&SetRenderState_FrontFace, "s", false},
+    {0x0034ae70u, "D3DDevice_SetRenderState_ZEnable", (void *)&SetRenderState_ZEnable, "s", false},
+    {0x0034a140u, "D3DDevice_SetRenderState_LineWidth", (void *)&SetRenderState_LineWidth, "s", false},
+    {0x0034a1b0u, "D3DDevice_SetRenderState_Dxt1NoiseEnable", (void *)&SetRenderState_Dxt1NoiseEnable, "s", false},
+    {0x0034b010u, "D3DDevice_SetRenderState_YuvEnable", (void *)&SetRenderState_YuvEnable, "s", false},
+    {0x0034b040u, "D3DDevice_SetRenderState_OcclusionCullEnable", (void *)&SetRenderState_OcclusionCullEnable, "s", false},
+    {0x0034b0b0u, "D3DDevice_SetRenderState_StencilCullEnable", (void *)&SetRenderState_StencilCullEnable, "s", false},
+    {0x0034b120u, "D3DDevice_SetRenderState_RopZCmpAlwaysRead", (void *)&SetRenderState_RopZCmpAlwaysRead, "s", false},
+    {0x0034b140u, "D3DDevice_SetRenderState_RopZRead", (void *)&SetRenderState_RopZRead, "s", false},
+    {0x0034b160u, "D3DDevice_SetRenderState_DoNotCullUncompressed", (void *)&SetRenderState_DoNotCullUncompressed, "s", false},
+    {0x0034a230u, "D3DDevice_SetRenderState_ZBias", (void *)&SetRenderState_ZBias, "s", false},
+    {0x0034b180u, "D3DDevice_SetRenderState_MultiSampleMode", (void *)&SetRenderState_MultiSampleMode, "s", false},
+    {0x0034b1b0u, "D3DDevice_SetRenderState_MultiSampleRenderTargetMode", (void *)&SetRenderState_MultiSampleRenderTargetMode, "s", false},
+    {0x0034b1e0u, "D3DDevice_SetRenderState_MultiSampleAntiAlias", (void *)&SetRenderState_MultiSampleAntiAlias, "s", false},
+    {0x0034b260u, "D3DDevice_SetRenderState_MultiSampleMask", (void *)&SetRenderState_MultiSampleMask, "s", false},
+    {0x0034b2b0u, "D3DDevice_SetRenderState_SampleAlpha", (void *)&SetRenderState_SampleAlpha, "s", false},
+    {0x0034a2b0u, "D3DDevice_SetRenderState_LogicOp", (void *)&SetRenderState_LogicOp, "s", false},
+    {0x0034a310u, "D3DDevice_SetRenderState_FillMode", (void *)&SetRenderState_FillMode, "s", false},
+    {0x0034a360u, "D3DDevice_SetRenderState_BackFillMode", (void *)&SetRenderState_BackFillMode, "s", false},
+    {0x0034a3c0u, "D3DDevice_SetRenderState_TwoSidedLighting", (void *)&SetRenderState_TwoSidedLighting, "s", false},
+    {0x0034a440u, "D3DDevice_SetRenderState_VertexBlend", (void *)&SetRenderState_VertexBlend, "s", false},
+    {0x00349bf0u, "D3DDevice_SetRenderState_PSTextureModes", (void *)&SetRenderState_PSTextureModes, "s", false},
+    {0x0034a490u, "D3DDevice_SetTextureState_TexCoordIndex", (void *)&SetTextureState_TexCoordIndex, "s s", false},
+    {0x0034a5a0u, "D3DDevice_SetTextureState_BumpEnv", (void *)&SetTextureState_BumpEnv, "s s s", false},
+    {0x0034a610u, "D3DDevice_SetTextureState_BorderColor", (void *)&SetTextureState_BorderColor, "s s", false},
+    {0x0034a650u, "D3DDevice_SetTextureState_ColorKeyColor", (void *)&SetTextureState_ColorKeyColor, "s s", false},
+    {0x00349de0u, "D3D_UpdateProjectionViewportTransform", (void *)&UpdateProjectionViewportTransform, "", false},
+    {0x0034dd70u, "D3D_BlockOnResource", (void *)&BlockOnResource, "s", false},
+    {0x0034c990u, "D3DDevice_LoadVertexShader", (void *)&LoadVertexShader, "s s", false},
+    {0x0034c9f0u, "D3DDevice_SelectVertexShader", (void *)&SelectVertexShader, "s s", false},
+    {0x0034ca90u, "D3DDevice_SetShaderConstantMode", (void *)&SetShaderConstantMode, "s", false},
+    {0x0034ce70u, "D3DDevice_CreatePixelShader", (void *)&CreatePixelShader, "s s", true},
+    {0x00347b60u, "D3DDevice_SetGammaRamp", (void *)&SetGammaRamp, "s s", false},
+    {0x00347ea0u, "D3DDevice_BlockUntilVerticalBlank", (void *)&BlockUntilVerticalBlank, "", false},
+    {0x00367037u, "DirectSoundUseFullHRTF", (void *)&DirectSoundUseFullHRTF, "", false},
+    {0x00349240u, "D3DDevice_EndVisibilityTest", (void *)&EndVisibilityTest, "s", true},
+    {0x00384d11u, "XNetStartup", (void *)&XNetStartup, "s", true},
+    {0x00384d28u, "WSAStartup", (void *)&XnetWsaStartup, "s s", true},
+    {0, nullptr, nullptr, "", false},
+};
+static const Hle kAuxNgbextraDOA1TU[] = {
+    {0x00161860u, "D3DDevice_SetRenderState_EdgeAntiAlias", (void *)&SetRenderState_EdgeAntiAlias, "s", false},
+    {0x001618a0u, "D3DDevice_SetRenderState_ShadowFunc", (void *)&SetRenderState_ShadowFunc, "s", false},
+    {0x001618e0u, "D3DDevice_SetRenderState_FogColor", (void *)&SetRenderState_FogColor, "s", false},
+    {0x00161930u, "D3DDevice_SetRenderState_CullMode", (void *)&SetRenderState_CullMode, "s", false},
+    {0x001619a0u, "D3DDevice_SetRenderState_FrontFace", (void *)&SetRenderState_FrontFace, "s", false},
+    {0x00162900u, "D3DDevice_SetRenderState_ZEnable", (void *)&SetRenderState_ZEnable, "s", false},
+    {0x00161a80u, "D3DDevice_SetRenderState_LineWidth", (void *)&SetRenderState_LineWidth, "s", false},
+    {0x00161af0u, "D3DDevice_SetRenderState_Dxt1NoiseEnable", (void *)&SetRenderState_Dxt1NoiseEnable, "s", false},
+    {0x00162aa0u, "D3DDevice_SetRenderState_YuvEnable", (void *)&SetRenderState_YuvEnable, "s", false},
+    {0x00162ad0u, "D3DDevice_SetRenderState_OcclusionCullEnable", (void *)&SetRenderState_OcclusionCullEnable, "s", false},
+    {0x00162b40u, "D3DDevice_SetRenderState_StencilCullEnable", (void *)&SetRenderState_StencilCullEnable, "s", false},
+    {0x00162bb0u, "D3DDevice_SetRenderState_RopZCmpAlwaysRead", (void *)&SetRenderState_RopZCmpAlwaysRead, "s", false},
+    {0x00162bd0u, "D3DDevice_SetRenderState_RopZRead", (void *)&SetRenderState_RopZRead, "s", false},
+    {0x00162bf0u, "D3DDevice_SetRenderState_DoNotCullUncompressed", (void *)&SetRenderState_DoNotCullUncompressed, "s", false},
+    {0x00161b70u, "D3DDevice_SetRenderState_ZBias", (void *)&SetRenderState_ZBias, "s", false},
+    {0x00162c10u, "D3DDevice_SetRenderState_MultiSampleMode", (void *)&SetRenderState_MultiSampleMode, "s", false},
+    {0x00162c40u, "D3DDevice_SetRenderState_MultiSampleRenderTargetMode", (void *)&SetRenderState_MultiSampleRenderTargetMode, "s", false},
+    {0x00162c70u, "D3DDevice_SetRenderState_MultiSampleAntiAlias", (void *)&SetRenderState_MultiSampleAntiAlias, "s", false},
+    {0x00162cf0u, "D3DDevice_SetRenderState_MultiSampleMask", (void *)&SetRenderState_MultiSampleMask, "s", false},
+    {0x00162d40u, "D3DDevice_SetRenderState_SampleAlpha", (void *)&SetRenderState_SampleAlpha, "s", false},
+    {0x00161bf0u, "D3DDevice_SetRenderState_LogicOp", (void *)&SetRenderState_LogicOp, "s", false},
+    {0x00161c50u, "D3DDevice_SetRenderState_FillMode", (void *)&SetRenderState_FillMode, "s", false},
+    {0x00161ca0u, "D3DDevice_SetRenderState_BackFillMode", (void *)&SetRenderState_BackFillMode, "s", false},
+    {0x00161d00u, "D3DDevice_SetRenderState_TwoSidedLighting", (void *)&SetRenderState_TwoSidedLighting, "s", false},
+    {0x00161d80u, "D3DDevice_SetRenderState_VertexBlend", (void *)&SetRenderState_VertexBlend, "s", false},
+    {0x00160fd0u, "D3DDevice_SetRenderState_PSTextureModes", (void *)&SetRenderState_PSTextureModes, "s", false},
+    {0x00161dd0u, "D3DDevice_SetTextureState_TexCoordIndex", (void *)&SetTextureState_TexCoordIndex, "s s", false},
+    {0x00161ee0u, "D3DDevice_SetTextureState_BumpEnv", (void *)&SetTextureState_BumpEnv, "s s s", false},
+    {0x00161f50u, "D3DDevice_SetTextureState_BorderColor", (void *)&SetTextureState_BorderColor, "s s", false},
+    {0x00161f90u, "D3DDevice_SetTextureState_ColorKeyColor", (void *)&SetTextureState_ColorKeyColor, "s s", false},
+    {0x001611d0u, "D3D_UpdateProjectionViewportTransform", (void *)&UpdateProjectionViewportTransform, "", false},
+    {0x0016bae0u, "D3D_BlockOnResource", (void *)&BlockOnResource, "s", false},
+    {0x00167aa0u, "D3DDevice_LoadVertexShader", (void *)&LoadVertexShader, "s s", false},
+    {0x00167b70u, "D3DDevice_SelectVertexShader", (void *)&SelectVertexShader, "s s", false},
+    {0x00167c60u, "D3DDevice_SetShaderConstantMode", (void *)&SetShaderConstantMode, "s", false},
+    {0x0016a4b0u, "D3DDevice_CreatePixelShader", (void *)&CreatePixelShader, "s s", true},
+    {0x00162e00u, "D3DDevice_SetGammaRamp", (void *)&SetGammaRamp, "s s", false},
+    {0x001633d0u, "D3DDevice_BlockUntilVerticalBlank", (void *)&BlockUntilVerticalBlank, "", false},
+    {0x001a9186u, "DirectSoundUseFullHRTF", (void *)&DirectSoundUseFullHRTF, "", false},
+    {0x00172c90u, "D3DDevice_RunPushBuffer", (void *)&RunPushBuffer, "s s", false},
+    {0x00165350u, "D3DDevice_EndVisibilityTest", (void *)&EndVisibilityTest, "s", true},
+    {0x001cf9eeu, "XNetStartup", (void *)&XNetStartup, "s", true},
+    {0x001cfa05u, "WSAStartup", (void *)&XnetWsaStartup, "s s", true},
+    {0x00160d70u, "D3D_BlockOnResource", (void *)&BlockOnResource, "s", false}, // jmp thunk to 0x0016bae0
+    {0, nullptr, nullptr, "", false},
+};
 const Hle *hle_ngb_extra_table_aux(const char *xbe, size_t *count)
 {
     if (!strcmp(xbe, "NinjaTomoe")) {
@@ -622,6 +756,18 @@ const Hle *hle_ngb_extra_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOAX")) {
         *count = sizeof kAuxNgbextraDOAX / sizeof kAuxNgbextraDOAX[0] - 1;
         return kAuxNgbextraDOAX;
+    }
+    if (!strcmp(xbe, "DOAUP")) {
+        *count = sizeof kAuxNgbextraDOAUP / sizeof kAuxNgbextraDOAUP[0] - 1;
+        return kAuxNgbextraDOAUP;
+    }
+    if (!strcmp(xbe, "DOA2TU")) {
+        *count = sizeof kAuxNgbextraDOA2TU / sizeof kAuxNgbextraDOA2TU[0] - 1;
+        return kAuxNgbextraDOA2TU;
+    }
+    if (!strcmp(xbe, "DOA1TU")) {
+        *count = sizeof kAuxNgbextraDOA1TU / sizeof kAuxNgbextraDOA1TU[0] - 1;
+        return kAuxNgbextraDOA1TU;
     }
     *count = 0;
     return nullptr;

@@ -156,6 +156,7 @@ cmake --build build --config RelWithDebInfo --target doa launcher_doa
 
 ## 致谢
 
+- [black-pc](https://github.com/Spark198rus/black-pc)（Spark198rus）：本移植加载器的起点，《黑煞》（BLACK）的原生移植。
 - [xemu](https://github.com/xemu-project/xemu)、[Cxbx-Reloaded](https://github.com/Cxbx-Reloaded/Cxbx-Reloaded)：硬件行为的参考。
 - [XbSymbolDatabase](https://github.com/Cxbx-Reloaded/XbSymbolDatabase)：识别 XDK 库函数。
 - [SDL](https://github.com/libsdl-org/SDL)：PlayStation、Switch 等手柄。

@@ -162,6 +162,7 @@ This is free software under the GNU General Public License, version 2 or (at you
 
 ## Thanks
 
+- [black-pc](https://github.com/Spark198rus/black-pc) (Spark198rus): where this port's loader began, a native port of BLACK.
 - [xemu](https://github.com/xemu-project/xemu) and [Cxbx-Reloaded](https://github.com/Cxbx-Reloaded/Cxbx-Reloaded): how the hardware behaves.
 - [XbSymbolDatabase](https://github.com/Cxbx-Reloaded/XbSymbolDatabase): recognising the XDK's library functions.
 - [SDL](https://github.com/libsdl-org/SDL): PlayStation, Switch and other controllers.

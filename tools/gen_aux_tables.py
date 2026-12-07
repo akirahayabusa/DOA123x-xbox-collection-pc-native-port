@@ -21,10 +21,10 @@ import os
 import re
 import sys
 
-XBES = ['NinjaTomoe', 'NinjaTrilogy', 'NinjaFCJ', 'NinjaFCU', 'NG04TU', 'NG04DISC', 'NG04DL', 'NG04UP', 'XOD', 'DOA2', 'DOA1', 'DOA3', 'DOAX']
+XBES = ['NinjaTomoe', 'NinjaTrilogy', 'NinjaFCJ', 'NinjaFCU', 'NG04TU', 'NG04DISC', 'NG04DL', 'NG04UP', 'XOD', 'DOA2', 'DOA1', 'DOA3', 'DOAX', 'DOAUP', 'DOA2TU', 'DOA1TU']
 # Dead or Alive Ultimate's two games (DOA2.xbe, Doa1.xbe; plain D3D8 / DSOUND 5849): their inputs are in the DOA port
 # project's own work folder, the third argument.
-DOA = {'DOA2': 'DOA2', 'DOA1': 'Doa1', 'DOA3': 'DOA3', 'DOAX': 'DOAX'}
+DOA = {'DOA2': 'DOA2', 'DOA1': 'Doa1', 'DOA3': 'DOA3', 'DOAX': 'DOAX', 'DOAUP': 'DOAUP', 'DOA2TU': 'DOA2TU', 'DOA1TU': 'Doa1TU'}  # DOAUP: Ultimate's update.xbe; *TU: its title update
 DOA_WORK = None
 # XbSymbolDatabase's parameters are wrong here: the code (0x349500 in DOA2.xbe) takes one and ends in ret 4
 FIXED_PARAMS = {'D3DDevice_GetPixelShader'}
@@ -101,11 +101,29 @@ NATIVE_FUNCS = {'NG04DL': [0x000404D0, 0x00040440, 0x0004C620, 0x0004C660, 0x000
                 'DOAX': [0x001E7E40, 0x001E7ED0, 0x001E8490, 0x001E90E0, 0x001E3920],
                 # DOA3: GetDeviceCaps, GetType, Register, AllocContiguousMemory, SetPushBufferSize
                 'DOA3': [0x001B0DE0, 0x001B47C0, 0x001B4A30, 0x001B4D80, 0x001B4EA0],
+                # Ultimate's update.xbe (the XDK 5849 online updater): as the 2004 one's, AllocContiguousMemory, Register,
+                # GetType, SetIndices and CreateIndexBuffer2; FreeContiguousMemory (XFreeMemory), a D3D getter writing 1, and
+                # the C runtime's vector constructor iterator in XPP
+                'DOAUP': [0x00041510, 0x00041EE0, 0x00041E50, 0x0003EF70, 0x00041570, 0x00041550, 0x0003DEC0, 0x0008CE7B],
                 'DOA1': [0x00168C80, 0x00160A40, 0x00160900, 0x00162A90, 0x00162AA0, 0x00162AC0, 0x00164EB0, 0x001683C0,
                          0x0016AC30, 0x0016AC70, 0x00166900, 0x00166A40, 0x001AB135, 0x001A9453, 0x00223C51],
                 # the dashboard's Xbox Live part: the same functions of the same D3D library (matched by name and bytes)
                 'XOD': [0x000EBEF0, 0x000EBE60, 0x000EBFA0, 0x000EBFE0, 0x000E8FE0, 0x000EA4F0, 0x000E7EA0,
                         0x0014C793]}
+
+
+# Dead or Alive Ultimate's title update (TDATA\54430006\$u, from Xbox Live by update.xbe): the disc's programs built again
+# with the same libraries, every library section the same size and further on by one shift (tools/xbe_sections_diff.py).
+# Their special functions are the disc's at that shift: checked one by one, the same instructions with their absolute
+# addresses moved by it too (2026-12-07).
+TITLE_UPDATES = {'DOA2TU': ('DOA2', 0x39E0), 'DOA1TU': ('DOA1', 0x300)}
+for _tu, (_disc, _shift) in TITLE_UPDATES.items():
+    NATIVE_FUNCS[_tu] = [a + _shift for a in NATIVE_FUNCS[_disc]]
+    if _disc in NAMED:
+        NAMED[_tu] = {a + _shift: v for a, v in NAMED[_disc].items()}
+# doa1.xbe's: XPP's stores of eax into its globals at start-up (called through a pointer) are a function of their own
+# in its function table, part of the one before in the disc's
+NATIVE_FUNCS['DOA1TU'].append(0x00224477)
 
 
 def sections_of(x):

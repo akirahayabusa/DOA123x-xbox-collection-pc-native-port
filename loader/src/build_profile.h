@@ -354,6 +354,29 @@ inline const BuildProfile kProfileDoa1 = {
     0x0022265C, 0x000ADB02, 0x0096FA28, kDoa1Qpc, 1, 0x000ADB82, "DOA1", L"Dead or Alive 1 Ultimate",
     false, nullptr, 0, nullptr, 0x000A4786, // the two games share their profiles
 };
+// Their title update (TDATA\54430006\$u\doa2.xbe from Xbox Live, docs/09): DOA2.xbe built again, the libraries 0x39E0
+// further on; it runs instead of the disc's when installed (kTitleUpdates)
+inline const uint32_t kDoa2TuQpc[] = {0x002BE54F};
+inline const BuildProfile kProfileDoa2Tu = {
+    "DEAD OR ALIVE ULTIMATE: title update doa2.xbe (Dead or Alive 2 Ultimate)",
+    "4a9e2a25e129faced5ec2ceb1a6ff8a4b81eb271d5ea23474c67a37874d97b4e",
+    0x54430006, 46, Game::DeadOrAlive2, Program::Main,
+    {{0x49D500, 0x49D50C}, {0x49D510, 0x49D634}, {0x49D638, 0x49D650}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x003BBE3C, 0x002BEFB7, 0x00F30900, kDoa2TuQpc, 1, 0x002BE54F, "DOA2TU", L"Dead or Alive 2 Ultimate",
+    false, nullptr, 0, nullptr, 0x00021485,
+};
+// and its doa1.xbe: Doa1.xbe built again, the libraries 0x300 further on
+inline const uint32_t kDoa1TuQpc[] = {0x000ADE62};
+inline const BuildProfile kProfileDoa1Tu = {
+    "DEAD OR ALIVE ULTIMATE: title update doa1.xbe (Dead or Alive 1 Ultimate)",
+    "f4777aa2f252e8d3c9afcee4f875c98b96f5946bb2ab67c0cf8eeca1729b12c7",
+    0x54430006, 109, Game::DeadOrAlive1, Program::Main,
+    {{0x2B2580, 0x2B258C}, {0x2B2590, 0x2B25D0}, {0x2B25D4, 0x2B25EC}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x0022295C, 0x000ADDE2, 0x0096FD20, kDoa1TuQpc, 1, 0x000ADE62, "DOA1TU", L"Dead or Alive 1 Ultimate",
+    false, nullptr, 0, nullptr, 0x000A49C6,
+};
 inline const BuildProfile kProfileDoaBoot = {
     "DEAD OR ALIVE ULTIMATE: default.xbe (starts DOA2.xbe or Doa1.xbe)",
     "07e468c8e535696e69764404427729a11b41fe21233695bb227bcb1ff97fa288",
@@ -388,6 +411,19 @@ inline const BuildProfile kProfileDoax = {
     false, nullptr, 0, nullptr, 0, 0x00189C40, 0x00189C80,
 };
 
+// DEAD OR ALIVE ULTIMATE's update.xbe ("Online Updater Application", libraries UPDATE and XONLINLS, XDK 5849, plain D3D8 /
+// DSOUND): the game starts it when Xbox Live asks for the title update (Insignia does, docs/09). _rtinit 0x1A877 / _cinit
+// 0x1A81F, no fibers; 37 fs sites; the rdtsc of .text is QueryPerformanceCounter's (tools/crt_tables.py, xbe_census.py).
+inline const uint32_t kDoaUpQpc[] = {0x00017DF4};
+inline const BuildProfile kProfileDoaUpdater = {
+    "DEAD OR ALIVE ULTIMATE: update.xbe (Xbox Live title updater)",
+    "e34e715e0078fea5d16ac65e8d368ed86f4c0ed8989d9ea1e9e43f6e1beb85fe",
+    0x54430006, 37, Game::DeadOrAlive2, Program::Updater,
+    {{0x94160, 0x9416C}, {0x94170, 0x941B0}, {0x941B4, 0x941CC}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x0008CA34, 0, 0, kDoaUpQpc, 1, 0x00017DF4, "DOAUP", L"Dead or Alive Ultimate",
+};
+
 inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurricaneX21, &kProfileNgbUs,
                                                 &kProfileNgbHurricaneJp, &kProfileNgbBasicX2, &kProfileNinjaTomoe, &kProfileNinjaTrilogy,
                                                 &kProfileNinjaFCJ, &kProfileNinjaFCU, &kProfileNg04Tu,
@@ -395,7 +431,8 @@ inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurr
                                                 &kProfileNgbUsRetail, &kProfileNinjaTomoeRetail, &kProfileNinjaTrilogyRetail,
                                                 &kProfileNg04Downloader, &kProfileNg04DownloaderTu,
                                                 &kProfileNg04Updater, &kProfileXod,
-                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3, &kProfileDoax};
+                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3, &kProfileDoax,
+                                                &kProfileDoaUpdater, &kProfileDoa2Tu, &kProfileDoa1Tu};
 
 // Ninja Gaiden 2004's disc as Redump has it ("Ninja Gaiden (USA, Asia) (En,Ja)", the user's, 2026-11-01): the same
 // build 1.02.04 as the files above (same time stamp and sections) but each program without the one byte those carry in
@@ -418,6 +455,18 @@ inline const struct {
 };
 
 // The profile whose SHA-256 matches (or an alias's), or nullptr for an unknown build.
+// A disc's program and its title update, installed on the hard disk as TDATA\<title id>\$u\<the same file name> (from
+// Xbox Live by the disc's update.xbe, or an installer): on the console the update runs instead, the disc staying D:
+// (main.cpp). Ninja Gaiden 2004's (the user, 2026-10-31) and its downloader's.
+inline const struct {
+    const BuildProfile *disc, *update;
+} kTitleUpdates[] = {
+    {&kProfileNg04Disc, &kProfileNg04Tu},
+    {&kProfileNg04Downloader, &kProfileNg04DownloaderTu},
+    {&kProfileDoa2, &kProfileDoa2Tu},
+    {&kProfileDoa1, &kProfileDoa1Tu},
+};
+
 inline const BuildProfile *build_profile_for(const char *sha256_hex)
 {
     auto same = [](const char *a, const char *b) {

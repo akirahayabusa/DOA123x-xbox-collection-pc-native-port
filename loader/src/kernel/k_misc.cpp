@@ -300,8 +300,11 @@ static std::wstring launch_target(const char *path)
     std::string lower = p;
     for (char &c : lower) c = (char)tolower((unsigned char)c);
     std::string rest;
+    const size_t update = lower.find("\\tdata\\");
     if (lower.rfind("\\device\\cdrom0", 0) == 0) rest = p.substr(14);
     else if (lower.rfind("d:", 0) == 0) rest = p.substr(2);
+    else if (lower.rfind("\\device\\harddisk0\\partition1", 0) == 0 && update != std::string::npos && lower.find("\\$u\\", update) != std::string::npos)
+        rest = p.substr(p.find_last_of('\\') + 1); // a title update (TDATA\<title>\$u): the disc's program, which runs it (main.cpp)
     else return L"";
     while (!rest.empty() && rest[0] == '\\') rest.erase(0, 1);
     return g_cfg.game_dir + L"\\" + widen(rest);

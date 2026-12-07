@@ -67,6 +67,24 @@ static const Hle kAuxDrawDOAX[] = {
     {0x001e78b0u, "D3DDevice_DrawIndexedVertices", (void *)&D3DDevice_DrawIndexedVertices, "s s s", false},
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxDrawDOAUP[] = {
+    {0x00041710u, "D3DDevice_DrawVerticesUP", (void *)&D3DDevice_DrawVerticesUP, "s s s s", false},
+    {0x00041880u, "D3DDevice_DrawVertices", (void *)&D3DDevice_DrawVertices, "s s s", false},
+    {0x00041920u, "D3DDevice_DrawIndexedVertices", (void *)&D3DDevice_DrawIndexedVertices, "s s s", false},
+    {0, nullptr, nullptr, "", false},
+};
+static const Hle kAuxDrawDOA2TU[] = {
+    {0x0034bc20u, "D3DDevice_DrawVerticesUP", (void *)&D3DDevice_DrawVerticesUP, "s s s s", false},
+    {0x0034bd90u, "D3DDevice_DrawVertices", (void *)&D3DDevice_DrawVertices, "s s s", false},
+    {0x0034be30u, "D3DDevice_DrawIndexedVertices", (void *)&D3DDevice_DrawIndexedVertices, "s s s", false},
+    {0, nullptr, nullptr, "", false},
+};
+static const Hle kAuxDrawDOA1TU[] = {
+    {0x00166570u, "D3DDevice_DrawVerticesUP", (void *)&D3DDevice_DrawVerticesUP, "s s s s", false},
+    {0x00166820u, "D3DDevice_DrawVertices", (void *)&D3DDevice_DrawVertices, "s s s", false},
+    {0x001668c0u, "D3DDevice_DrawIndexedVertices", (void *)&D3DDevice_DrawIndexedVertices, "s s s", false},
+    {0, nullptr, nullptr, "", false},
+};
 const Hle *hle_draw_table_aux(const char *xbe, size_t *count)
 {
     if (!strcmp(xbe, "NinjaTomoe")) {
@@ -120,6 +138,18 @@ const Hle *hle_draw_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOAX")) {
         *count = sizeof kAuxDrawDOAX / sizeof kAuxDrawDOAX[0] - 1;
         return kAuxDrawDOAX;
+    }
+    if (!strcmp(xbe, "DOAUP")) {
+        *count = sizeof kAuxDrawDOAUP / sizeof kAuxDrawDOAUP[0] - 1;
+        return kAuxDrawDOAUP;
+    }
+    if (!strcmp(xbe, "DOA2TU")) {
+        *count = sizeof kAuxDrawDOA2TU / sizeof kAuxDrawDOA2TU[0] - 1;
+        return kAuxDrawDOA2TU;
+    }
+    if (!strcmp(xbe, "DOA1TU")) {
+        *count = sizeof kAuxDrawDOA1TU / sizeof kAuxDrawDOA1TU[0] - 1;
+        return kAuxDrawDOA1TU;
     }
     *count = 0;
     return nullptr;
