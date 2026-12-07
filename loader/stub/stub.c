@@ -1,6 +1,7 @@
 /*
  * The game programs' stub: address-space owner for the Xbox image. Built twice (loader/CMakeLists.txt):
- * Ninja Gaiden Black.exe with NGB_GAME=1 and Ninja Gaiden.exe (2004) with NGB_GAME=2; started without a game on the
+ * Ninja Gaiden Black.exe with NGB_GAME=1, Ninja Gaiden.exe (2004) with NGB_GAME=2, and one for each Dead or Alive game
+ * (4 1 Ultimate, 5 2 Ultimate, 6 3, 7 Xtreme Beach Volleyball); started without a game on the
  * command line, each looks for its own game (blackrt.dll, BlackMainFor). Without NGB_GAME it calls BlackMain, as the
  * old Ninja Gaiden Black Any.exe did.
  *

@@ -77,6 +77,17 @@ int main()
     check("player 1's pad: RB does not press X", press(0, {}, true, rb_down).analog[2], 0);
     check("player 3's pad: A is A", press(2, {}, true, a_down).analog[0], 180);
     check("and not Y", press(2, {}, true, a_down).analog[3], 0);
+    // players 3 and 4: pad3_a = y is "the game's A comes from the controller's Y"
+    padkeys::load_ini("pad3_a", "y");
+    padkeys::load_ini("pad4_b", "x");
+    padkeys::Pad y_down = {}, x_down = {};
+    y_down.analog[3] = 150, x_down.analog[2] = 90;
+    check("player 3's pad: Y presses A", press(2, {}, true, y_down).analog[0], 150);
+    check("player 3's pad: A no longer presses A", press(2, {}, true, a_down).analog[0], 0);
+    check("player 4's pad: X presses B", press(3, {}, true, x_down).analog[1], 90);
+    check("player 4's pad: A is still A", press(3, {}, true, a_down).analog[0], 180);
+    check("player 1's pad does not follow player 4's", press(0, {}, true, x_down).analog[1], 0);
+    check("players 3 and 4 have no keys still", press(2, {'J'}).analog[2] | press(3, {VK_NUMPAD3}).analog[0], 0);
     check("remapped without focus too (a pad plays in the background as before)", press(0, {}, false, a_down).analog[1], 180);
 
     // no key twice, within a player or between them

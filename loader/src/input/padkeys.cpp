@@ -38,7 +38,7 @@ const uint16_t kPlayerDefaults[2][kInputs][2] = {
 uint16_t g_keys[kInputs][2];
 uint16_t g_player_keys[2][kInputs][2];
 int g_map[kButtons]; // the PC pad button each game button comes from (kA..kRThumb); its own by default
-int g_player_map[2][kButtons]; // the same for player 1's and player 2's pad
+int g_player_map[kPadPlayers][kButtons]; // the same for each player's pad
 bool g_ready;
 
 void ensure_defaults()
@@ -47,7 +47,10 @@ void ensure_defaults()
     g_ready = true;
     memcpy(g_keys, kDefaults, sizeof g_keys);
     memcpy(g_player_keys, kPlayerDefaults, sizeof g_player_keys);
-    for (int i = 0; i < kButtons; i++) g_map[i] = g_player_map[0][i] = g_player_map[1][i] = i;
+    for (int i = 0; i < kButtons; i++) {
+        g_map[i] = i;
+        for (auto &m : g_player_map) m[i] = i;
+    }
 }
 
 int input_named(const char *s)
@@ -132,7 +135,7 @@ bool load_ini(const char *key, const char *value)
         if (i >= 0 && i < kButtons && from >= 0 && from < kButtons) g_map[i] = from;
         return true;
     }
-    const int pad = !strncmp(key, "pad1_", 5) ? 0 : !strncmp(key, "pad2_", 5) ? 1 : -1;
+    const int pad = !strncmp(key, "pad", 3) && key[3] >= '1' && key[3] < '1' + kPadPlayers && key[4] == '_' ? key[3] - '1' : -1;
     if (pad >= 0) {
         int i = input_named(key + 5), from = input_named(value);
         if (i >= 0 && i < kButtons && from >= 0 && from < kButtons) g_player_map[pad][i] = from;
@@ -158,7 +161,7 @@ void save_ini(FILE *f)
     }
     for (int i = 0; i < kButtons; i++)
         if (g_map[i] != i) fprintf(f, "padmap_%s = %s\n", kIni[i], kIni[g_map[i]]);
-    for (int p = 0; p < 2 && running_doa(); p++)
+    for (int p = 0; p < kPadPlayers && running_doa(); p++)
         for (int i = 0; i < kButtons; i++)
             if (g_player_map[p][i] != i) fprintf(f, "pad%d_%s = %s\n", p + 1, kIni[i], kIni[g_player_map[p][i]]);
 }
@@ -173,9 +176,9 @@ void apply(Pad &pad, bool focus)
 void apply_player(int player, Pad &pad, bool focus)
 {
     ensure_defaults();
-    if (player < 0 || player > 1) return; // players 3 and 4: the pad as it is
+    if (player < 0 || player >= kPadPlayers) return;
     remap(pad, g_player_map[player]);
-    if (!keys_live(focus)) return;
+    if (player > 1 || !keys_live(focus)) return; // the keyboard is players 1's and 2's
     Pad keys = {};
     press_keys(keys, g_player_keys[player]);
     // left with right, or up with down, is neither: a D-pad cannot press both

@@ -1,5 +1,5 @@
 // Dead or Alive launcher (1 Ultimate, 2 Ultimate, 3, Xtreme Beach Volleyball): installs the games from the player's disc
-// images, sets the display, graphics and controls, keeps the saves, starts the game program (Dead or Alive.exe). The look
+// images, sets the display, graphics and controls, keeps the saves, starts the game's program (Module::exe). The look
 // and much of the code are those of the Ninja Gaiden launcher (launcher/src/main.cpp); drawn with Direct2D, DirectWrite.
 //
 // --snap OUT.png [PAGE]: draw the window at 1180x700 into OUT.png and exit (screenshots for review).
@@ -49,21 +49,23 @@ const wchar_t *const kIcons[kPageCount] = {L"\xE768", L"\xE896", L"\xE7F4", L"\x
 // files of the same names there (voice.afs) and delete each other's. = loader/src/main.cpp kDoaModules
 struct Module {
     const wchar_t *key, *folder, *xbe, *cache, *title; // launcher.ini module; the folder and its launcher.ini key; UDATA's title
+    const wchar_t *exe; // the game's program beside the launcher
     install::Edition edition;
     const wchar_t *brand, *kicker, *mark; // under the name at the top left; over the title; the backdrop's large letter
     Str tab, name, subtitle;
 };
 const Module kModules[] = {
-    {L"doa1", L"game_dou", L"Doa1.xbe", L"dou", L"54430006", install::Edition::Ultimate, L"1 ULTIMATE", L"DEAD OR ALIVE ULTIMATE", L"1",
+    {L"doa1", L"game_dou", L"Doa1.xbe", L"dou", L"54430006", L"Dead or Alive 1 Ultimate.exe", install::Edition::Ultimate, L"1 ULTIMATE", L"DEAD OR ALIVE ULTIMATE", L"1",
      Str::TabDoa1, Str::NameDoa1, Str::SubDoa1},
-    {L"doa2", L"game_dou", L"DOA2.xbe", L"dou", L"54430006", install::Edition::Ultimate, L"2 ULTIMATE", L"DEAD OR ALIVE ULTIMATE", L"2",
+    {L"doa2", L"game_dou", L"DOA2.xbe", L"dou", L"54430006", L"Dead or Alive 2 Ultimate.exe", install::Edition::Ultimate, L"2 ULTIMATE", L"DEAD OR ALIVE ULTIMATE", L"2",
      Str::TabDoa2, Str::NameDoa2, Str::SubDoa2},
-    {L"doa3", L"game_doa3", L"default.xbe", L"doa3", L"54430001", install::Edition::Doa3, L"3", L"DEAD OR ALIVE 3", L"3",
+    {L"doa3", L"game_doa3", L"default.xbe", L"doa3", L"54430001", L"Dead or Alive 3.exe", install::Edition::Doa3, L"3", L"DEAD OR ALIVE 3", L"3",
      Str::TabDoa3, Str::NameDoa3, Str::SubDoa3},
-    {L"doax", L"game_doax", L"default.xbe", L"doax", L"54430007", install::Edition::Xtreme, L"XTREME", L"DEAD OR ALIVE XTREME", L"X",
+    {L"doax", L"game_doax", L"default.xbe", L"doax", L"54430007", L"Dead or Alive Xtreme Beach Volleyball.exe", install::Edition::Xtreme, L"XTREME", L"DEAD OR ALIVE XTREME", L"X",
      Str::TabDoax, Str::NameDoax, Str::SubDoax},
 };
 constexpr int kModuleCount = 4, kDefaultModule = 1;
+constexpr int kPadPlayers = 4; // the console's controller ports: a button page each (= loader input/padkeys.h)
 
 template <class T> void release(T *&p)
 {
@@ -112,7 +114,7 @@ struct App {
     std::vector<saves::Backup> backups;
     bool saves_read = false;
     std::wstring import_root;
-    int ctl_tab = 0;      // the Controls page: 0 and 1 the two players' keys, 2 and 3 their pads
+    int ctl_tab = 0;      // the Controls page: 0 and 1 the two players' keys, 2-5 the four players' pads
     std::vector<pads::Pad> pads; // the controllers connected, read while a pad's page is open (kTimerPads)
     int virtual_pads = 0;        // --virtual-pads (tests)
     int capture = -1;     // a key box waiting for a key: input * 2 + slot
@@ -263,7 +265,14 @@ std::wstring ini_get(const wchar_t *key, const wchar_t *def = L"")
 void ini_set(const wchar_t *key, const std::wstring &v) { WritePrivateProfileStringW(L"launcher", key, v.c_str(), g.ini.c_str()); }
 
 const Module &mod() { return kModules[g.module]; }
-std::wstring game_exe() { return g.dir + L"\\Dead or Alive.exe"; } // one program for the four games: it runs the one it is given
+
+template <class... A> std::wstring format(const wchar_t *f, A... a)
+{
+    wchar_t s[512];
+    swprintf(s, 512, f, a...);
+    return s;
+}
+std::wstring game_exe() { return g.dir + L"\\" + mod().exe; } // the chosen game's program
 
 // A game's folder: launcher.ini's, else the default beside the launcher (the game program looks there too when
 // double-clicked). A path that is not absolute is from the launcher's folder.
@@ -353,7 +362,10 @@ void write_gpu_preference(int v) // 2 high performance, 1 power saving, 0 let Wi
         return;
     wchar_t s[32];
     swprintf(s, 32, L"GpuPreference=%d;", v);
-    RegSetValueExW(k, game_exe().c_str(), 0, REG_SZ, (const BYTE *)s, (DWORD)((wcslen(s) + 1) * sizeof(wchar_t)));
+    for (const Module &m : kModules) { // one card for the four programs: Ultimate's two start each other
+        const std::wstring exe = g.dir + L"\\" + m.exe;
+        RegSetValueExW(k, exe.c_str(), 0, REG_SZ, (const BYTE *)s, (DWORD)((wcslen(s) + 1) * sizeof(wchar_t)));
+    }
     RegCloseKey(k);
 }
 // Windows' per-program graphics preference for the game program (it sets "high performance" on its first run)
@@ -1919,14 +1931,15 @@ struct Painter {
     }
 
     // Controls: each player's keys, and the PC pads: whose they are and their buttons remapped (hayabusa.ini kp1_*, kp2_*,
-    // pad1_*, pad2_*, pad_ports; the game program's input/padkeys.cpp, ports.cpp). Saved like the other settings pages.
+    // pad1_* .. pad4_*, pad_ports; the game program's input/padkeys.cpp, ports.cpp). Saved like the other settings pages.
     void controls_page()
     {
         D2D1_RECT_F c;
         const bool pads = g.ctl_tab >= 2;
         settings_page(Str::NavControls, pads ? Str::PadCard : Str::KeyboardCard, pads ? 6 : 10, &c);
-        segmented(kHitCtlTab, c.right - 26 - 4 * 110 - 18, c.top + 12,
-                  {S(Str::TabPlayer1), S(Str::TabPlayer2), S(Str::TabPad1), S(Str::TabPad2)}, g.ctl_tab, 110);
+        std::vector<std::wstring> tabs = {S(Str::TabPlayer1), S(Str::TabPlayer2)};
+        for (int p = 1; p <= kPadPlayers; p++) tabs.push_back(format(S(Str::TabPad), p));
+        segmented(kHitCtlTab, c.right - 26 - (int)tabs.size() * 88 - 18, c.top + 12, tabs, g.ctl_tab, 88);
         const float top = c.top + 52, rh = 32;
         if (g.ctl_tab < 2) {
             for (int i = 0; i < keys::kInputs; i++) {
@@ -1958,8 +1971,10 @@ struct Painter {
                 drop_list(kHitPadMap + i * 16, x + 160, y - 1, {200, 200, 0, 0}, sources[src], sources, src, L"");
             }
             const bool one = port_ini("pad_ports") == "0"; // every pad is player 1's: player 2's page has no effect
-            text(S(g.ctl_tab == 3 ? one ? Str::PadHintOff : Str::PadHint2 : Str::PadHint1), {c.left, c.bottom + 8, c.right, c.bottom + 30}, 12,
-                 g.ctl_tab == 3 && one ? kGold : kAsh, 0.9f);
+            const int player = g.ctl_tab - 1; // 1-4
+            const bool off = one && player > 1;
+            text(off ? format(S(Str::PadHintOff), player) : format(S(Str::PadHint), player, player), {c.left, c.bottom + 8, c.right, c.bottom + 30}, 12,
+                 off ? kGold : kAsh, 0.9f);
             const int rows = std::max<int>(1, (int)g.pads.size());
             D2D1_RECT_F c2 = {c.left, c.bottom + 36, c.right, c.bottom + 36 + 50 + 42 + rows * 36 + 10};
             const float y2 = card(c2, S(Str::PortsCard), help_id(Str::PortsCard));
@@ -2278,8 +2293,8 @@ void kb_set(int player, int input, int slot, uint16_t k)
     kb_write(player, input, a, b);
 }
 
-// The button of a player's pad (0 or 1) a game button comes from (pad1_<button>, pad2_<button>; its own by default)
-const char *const kPadPrefix[2] = {"pad1_", "pad2_"};
+// The button of a player's pad (0-3) a game button comes from (pad1_<button> .. pad4_<button>; its own by default)
+const char *const kPadPrefix[kPadPlayers] = {"pad1_", "pad2_", "pad3_", "pad4_"};
 int pad_source(int player, int button)
 {
     std::string v = port_ini((std::string(kPadPrefix[player]) + keys::input_ini(button)).c_str());
@@ -2323,7 +2338,7 @@ void reset_page(Page p)
     } else if (p == kControls) {
         for (int p = 0; p < 2; p++)
             for (int i = 0; i < keys::kInputs; i++) kb_write(p, i, keys::default_key(p, i, 0), keys::default_key(p, i, 1));
-        for (int p = 0; p < 2; p++)
+        for (int p = 0; p < kPadPlayers; p++)
             for (int b = 0; b < keys::kButtons; b++) port_ini_set((std::string(kPadPrefix[p]) + keys::input_ini(b)).c_str(), keys::input_ini(b));
         port_ini_set("pad_ports", "1");
         port_ini_set("pad_swap", "0");
@@ -2550,7 +2565,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             else launch_game();
         }
         else if (id == kHitSave) save_settings();
-        else if (id >= kHitCtlTab && id < kHitCtlTab + 4) g.ctl_tab = id - kHitCtlTab;
+        else if (id >= kHitCtlTab && id < kHitCtlTab + 2 + kPadPlayers) g.ctl_tab = id - kHitCtlTab;
         else if (id >= kHitPadPorts && id < kHitPadPorts + 2) port_ini_set("pad_ports", id == kHitPadPorts ? "1" : "0");
         else if (id == kHitPadSwap) port_ini_set("pad_swap", port_ini("pad_swap") == "1" ? "0" : "1");
         else if (id >= kHitKey && id < kHitKey + keys::kInputs * 2) {

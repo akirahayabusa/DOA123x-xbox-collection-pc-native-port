@@ -22,7 +22,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # The version block in each program's Properties > Details (version.rc.in): product, version, description.
-set(DOA_VERSION_STRING "0.1.0-t1") # Dead or Alive.exe and its launcher; -tN: a test version
+set(DOA_VERSION_STRING "0.1.0-t1") # the Dead or Alive programs and their launcher; -tN: a test version
 function(ngb_version_info target type desc file)
   set(NGB_RC_TYPE ${type})
   set(NGB_RC_DESC "${desc}")
@@ -177,7 +177,7 @@ if(PORT_ICON AND EXISTS "${PORT_ICON}")
   file(TO_CMAKE_PATH "${PORT_ICON}" _port_icon)
   file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/port_icon.rc" "1 ICON \"${_port_icon}\"\n")
 endif()
-# DOA_ICON: the same for Dead or Alive.exe and its launcher (drawn by tools/make_doa_icon.ps1, no game art)
+# DOA_ICON: the same for the Dead or Alive programs and their launcher (drawn by tools/make_doa_icon.ps1, no game art)
 set(DOA_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher_doa/art/icon.ico" CACHE FILEPATH "the Dead or Alive programs' .ico; empty: no icon")
 if(DOA_ICON AND EXISTS "${DOA_ICON}")
   file(TO_CMAKE_PATH "${DOA_ICON}" _doa_icon)
@@ -187,7 +187,7 @@ function(ngb_game_program target game name desc)
   add_executable(${target} stub/stub.c)
   set_target_properties(${target} PROPERTIES OUTPUT_NAME "${name}")
   target_compile_definitions(${target} PRIVATE NGB_GAME=${game})
-  if(game EQUAL 3)
+  if(game GREATER_EQUAL 3)
     if(DOA_ICON AND EXISTS "${DOA_ICON}")
       target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/doa_icon.rc")
     endif()
@@ -208,7 +208,12 @@ function(ngb_game_program target game name desc)
 endfunction()
 ngb_game_program(black 1 "Ninja Gaiden Black" "Ninja Gaiden Black")
 ngb_game_program(ng04 2 "Ninja Gaiden" "Ninja Gaiden (2004)")
-ngb_game_program(doa 3 "Dead or Alive" "Dead or Alive (1 Ultimate, 2 Ultimate, 3, Xtreme)")
+# Dead or Alive: a program for each game (4-7), as the launcher's switch; one blackrt.dll. Target doa builds the four.
+ngb_game_program(doa1 4 "Dead or Alive 1 Ultimate" "Dead or Alive 1 Ultimate")
+ngb_game_program(doa2 5 "Dead or Alive 2 Ultimate" "Dead or Alive 2 Ultimate")
+ngb_game_program(doa3 6 "Dead or Alive 3" "Dead or Alive 3")
+ngb_game_program(doax 7 "Dead or Alive Xtreme Beach Volleyball" "Dead or Alive Xtreme Beach Volleyball")
+add_custom_target(doa DEPENDS doa1 doa2 doa3 doax)
 
 # The launcher (project/docs/08): installs and starts the game, display / graphics card / controls / saves.
 add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/strings.cpp ../launcher/src/install.cpp

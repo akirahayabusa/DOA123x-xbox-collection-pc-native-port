@@ -9,12 +9,13 @@ $Bin = (Resolve-Path -LiteralPath $Bin).Path
 if ((Get-Content -LiteralPath "$root\loader\CMakeLists.txt" -Raw) -notmatch 'set\(DOA_VERSION_STRING "([^"]+)"\)') { throw 'no DOA_VERSION_STRING' }
 $version = $Matches[1]
 
-$programs = 'Dead or Alive PC Launcher.exe', 'Dead or Alive.exe', 'blackrt.dll'
+$games = 'Dead or Alive 1 Ultimate.exe', 'Dead or Alive 2 Ultimate.exe', 'Dead or Alive 3.exe', 'Dead or Alive Xtreme Beach Volleyball.exe'
+$programs = @('Dead or Alive PC Launcher.exe') + $games + @('blackrt.dll')
 $seeds = 'draw_states.bin', 'shader_seed.bin', 'texture_pool.txt', 'vertex_programs.bin'
 $art = 'doa1.jpg', 'doa2.jpg', 'doa3.jpg', 'doax.jpg'
 
 # The programs must be of this version: a build made before the number changed would ship under the new one
-foreach ($p in 'Dead or Alive PC Launcher.exe', 'Dead or Alive.exe') {
+foreach ($p in @('Dead or Alive PC Launcher.exe') + $games) {
     $v = (Get-Item -LiteralPath "$Bin\$p").VersionInfo.ProductVersion
     if ($v -ne $version) { throw "$p is version $v, not ${version}: build again" }
 }
@@ -27,7 +28,7 @@ if ((Test-Path $mp) -and $av -and $av.AntivirusEnabled) {
         $r = & $mp -Scan -ScanType 3 -File "$Bin\$p" -DisableRemediation | Out-String
         if ($r -notmatch 'found no threats') { throw "Windows Defender flags ${p}:`n$r" }
     }
-    'Windows Defender: the three programs are clean'
+    'Windows Defender: the programs are clean'
 } else { Write-Warning 'Windows Defender is off or missing: the programs were not scanned' }
 
 $dist = "$root\dist"

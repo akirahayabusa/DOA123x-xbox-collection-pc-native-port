@@ -14,7 +14,28 @@
 程序读取你自己的游戏，把原版 x86 代码直接放在 PC 上运行；Xbox 的内核、Direct3D 8、DirectSound 和手柄部分在 PC 上重新实现。
 不是模拟器，也不在磁盘上修改游戏文件。
 
-**需要自备游戏。** 这里不含任何游戏程序和数据，也不含 Microsoft XDK 的代码。
+**需要自备游戏。** 只支持美版原版光盘镜像（见「支持的版本」），日版、欧版和改过的镜像都不能用。这里不含任何游戏程序和数据，也不含 Microsoft XDK 的代码。
+
+## 截图
+
+在本移植里运行时截的图，2880×1440 渲染后缩小。死或生 1 终极版是 4:3 游戏。
+
+<p>
+<img src="docs/screenshots/doa/doa1_arcade.jpg" alt="死或生 1 终极版 街机模式" width="42.6%">
+<img src="docs/screenshots/doa/doa2_story.jpg" alt="死或生 2 终极版 剧情模式" width="56.8%">
+</p>
+<p>
+<img src="docs/screenshots/doa/doa2_tag.jpg" alt="死或生 2 终极版 TAG 对战" width="49.6%">
+<img src="docs/screenshots/doa/doa3_story.jpg" alt="死或生 3 剧情模式" width="49.6%">
+</p>
+<p>
+<img src="docs/screenshots/doa/doa3_stage.jpg" alt="死或生 3 场地" width="49.6%">
+<img src="docs/screenshots/doa/doax_match.jpg" alt="死或生 沙滩排球 比赛" width="49.6%">
+</p>
+<p>
+<img src="docs/screenshots/doa/doa1_kumite.jpg" alt="死或生 1 终极版 百人组手" width="42.6%">
+<img src="docs/screenshots/doa/doax_vacation.jpg" alt="死或生 沙滩排球 假期" width="56.8%">
+</p>
 
 ## 正式版功能
 
@@ -80,7 +101,7 @@
 
 ## 支持的版本
 
-程序按 `default.xbe` 的 SHA-256 识别，其他版本不运行。
+**目前只支持美版原版光盘镜像。** 程序按 `default.xbe` 的 SHA-256 识别，下表以外的版本（日版、欧版、改过的镜像）不运行。
 
 | 光盘 | `default.xbe` 的 SHA-256 |
 |---|---|
@@ -109,7 +130,7 @@ cmake -S loader -B build -G "Visual Studio 15 2017" -A Win32
 cmake --build build --config RelWithDebInfo --target doa launcher_doa
 ```
 
-得到 `Dead or Alive.exe`、`Dead or Alive PC Launcher.exe` 和 `blackrt.dll`；把 `seed_doa\` 里的四个文件和 `launcher_doa\art\*.jpg`
+得到每一作的程序（`Dead or Alive 1 Ultimate.exe`、`Dead or Alive 2 Ultimate.exe`、`Dead or Alive 3.exe`、`Dead or Alive Xtreme Beach Volleyball.exe`）、`Dead or Alive PC Launcher.exe` 和 `blackrt.dll`；把 `seed_doa\` 里的四个文件和 `launcher_doa\art\*.jpg`
 （放进 `art\`）复制到旁边即可使用。`tools\make_doa_release.ps1 -Bin build\RelWithDebInfo` 直接做成压缩包。
 
 配置时 CMake 会下载 SDL3 3.4.18 的源码（校验 SHA-256）；已有解压好的源码时用 `-DNGB_SDL3_DIR=<路径>`。
@@ -119,7 +140,7 @@ cmake --build build --config RelWithDebInfo --target doa launcher_doa
 | `loader/` | 加载器：内核、Direct3D 8 → 9、DirectSound、输入 |
 | `launcher_doa/` | 死或生的启动器 |
 | `seed_doa/` | 预备资料：着色器、绘制状态、贴图尺寸、游戏顶点程序的位置（不含程序本身），减少第一次进场景的卡顿 |
-| `launcher/`、`seed/`、`project/`、`notes/` 等 | 加载器所来自的忍者龙剑传移植和 black-pc 的部分 |
+| `launcher/`、`seed/`、`project/`、`notes/` 等 | 加载器所来自的忍者龙剑传移植的部分 |
 
 加载器和[忍者龙剑传 黑之章的移植](https://github.com/akirahayabusa/ngb-pc-native-port)同源，仓库保留了完整的提交历史。
 
@@ -131,11 +152,10 @@ cmake --build build --config RelWithDebInfo --target doa launcher_doa
 例外是几张图片：启动器的背景图是在本移植里运行游戏时截的图，`launcher/art/` 和 `docs/screenshots/` 里有忍者龙剑传的图，版权都属于 Koei Tecmo，
 只用于这个非商业粉丝移植的界面和说明，出处见各文件夹的 `SOURCES.md`。另有作者本人的两张收款码。
 
-本项目是自由软件，以 GNU 通用公共许可证第 2 版或（由你选择）任何更新的版本发布，见 [LICENSE](LICENSE)。
+本项目是自由软件，以 GNU 通用公共许可证第 2 版或（由你选择）任何更新的版本发布，见 [LICENSE](LICENSE)。加载器最早基于 [black-pc](https://github.com/Spark198rus/black-pc)（GPL-2.0-or-later）。
 
 ## 致谢
 
-- [black-pc](https://github.com/Spark198rus/black-pc)（Spark198rus）：加载器的起点，《黑煞》（BLACK）的原生移植。
 - [xemu](https://github.com/xemu-project/xemu)、[Cxbx-Reloaded](https://github.com/Cxbx-Reloaded/Cxbx-Reloaded)：硬件行为的参考。
 - [XbSymbolDatabase](https://github.com/Cxbx-Reloaded/XbSymbolDatabase)：识别 XDK 库函数。
 - [SDL](https://github.com/libsdl-org/SDL)：PlayStation、Switch 等手柄。

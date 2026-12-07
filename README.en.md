@@ -14,7 +14,28 @@ An unofficial native Windows port of the four Dead or Alive games for the origin
 The program reads your own copy of the game and runs its original x86 code directly on the PC; the Xbox kernel, Direct3D 8, DirectSound and
 controllers are implemented anew. It is not an emulator, and it changes no game file on disk.
 
-**You need your own copy of the games.** There is no game program or data here, and no code from the Microsoft XDK.
+**You need your own copy of the games.** Only the original US disc images are supported (see "Supported versions"); Japanese, European and modified images do not run. There is no game program or data here, and no code from the Microsoft XDK.
+
+## Screenshots
+
+Taken in this port, rendered at 2880×1440 and scaled down. Dead or Alive 1 Ultimate is a 4:3 game.
+
+<p>
+<img src="docs/screenshots/doa/doa1_arcade.jpg" alt="Dead or Alive 1 Ultimate, arcade" width="42.6%">
+<img src="docs/screenshots/doa/doa2_story.jpg" alt="Dead or Alive 2 Ultimate, story" width="56.8%">
+</p>
+<p>
+<img src="docs/screenshots/doa/doa2_tag.jpg" alt="Dead or Alive 2 Ultimate, tag battle" width="49.6%">
+<img src="docs/screenshots/doa/doa3_story.jpg" alt="Dead or Alive 3, story" width="49.6%">
+</p>
+<p>
+<img src="docs/screenshots/doa/doa3_stage.jpg" alt="Dead or Alive 3, a stage" width="49.6%">
+<img src="docs/screenshots/doa/doax_match.jpg" alt="Dead or Alive Xtreme Beach Volleyball, a match" width="49.6%">
+</p>
+<p>
+<img src="docs/screenshots/doa/doa1_kumite.jpg" alt="Dead or Alive 1 Ultimate, kumite" width="42.6%">
+<img src="docs/screenshots/doa/doax_vacation.jpg" alt="Dead or Alive Xtreme Beach Volleyball, vacation" width="56.8%">
+</p>
 
 ## Features of the full release
 
@@ -82,7 +103,7 @@ Ordinary keyboards miss keys when many are held at once; for two players, at lea
 
 ## Supported versions
 
-The program knows a game by the SHA-256 of its `default.xbe`; other versions do not run.
+**Only the original US disc images are supported for now.** The program knows a game by the SHA-256 of its `default.xbe`; versions not in the table (Japanese, European, modified images) do not run.
 
 | Disc | SHA-256 of `default.xbe` |
 |---|---|
@@ -113,7 +134,7 @@ cmake -S loader -B build -G "Visual Studio 15 2017" -A Win32
 cmake --build build --config RelWithDebInfo --target doa launcher_doa
 ```
 
-This makes `Dead or Alive.exe`, `Dead or Alive PC Launcher.exe` and `blackrt.dll`; put the four files of `seed_doa\` and `launcher_doa\art\*.jpg`
+This makes a program for each game (`Dead or Alive 1 Ultimate.exe`, `Dead or Alive 2 Ultimate.exe`, `Dead or Alive 3.exe`, `Dead or Alive Xtreme Beach Volleyball.exe`), `Dead or Alive PC Launcher.exe` and `blackrt.dll`; put the four files of `seed_doa\` and `launcher_doa\art\*.jpg`
 (in a folder `art\`) beside them. `tools\make_doa_release.ps1 -Bin build\RelWithDebInfo` makes the zip.
 
 CMake downloads the source of SDL3 3.4.18 (checked by its SHA-256); with an unpacked copy use `-DNGB_SDL3_DIR=<path>`.
@@ -123,7 +144,7 @@ CMake downloads the source of SDL3 3.4.18 (checked by its SHA-256); with an unpa
 | `loader/` | the loader: kernel, Direct3D 8 → 9, DirectSound, input |
 | `launcher_doa/` | Dead or Alive's launcher |
 | `seed_doa/` | made ahead against stutter at a first visit: shaders, draw states, texture sizes and where the games' vertex programs are (not the programs) |
-| `launcher/`, `seed/`, `project/`, `notes/` and others | parts of the Ninja Gaiden port and of black-pc, which the loader comes from |
+| `launcher/`, `seed/`, `project/`, `notes/` and others | parts of the Ninja Gaiden port, which the loader comes from |
 
 The loader is that of the [Ninja Gaiden Black port](https://github.com/akirahayabusa/ngb-pc-native-port); the repository keeps the whole history.
 
@@ -137,11 +158,10 @@ The exception is a few pictures: the launcher's backgrounds are screenshots of t
 `docs/screenshots/` have pictures of Ninja Gaiden. Their copyright is Koei Tecmo's; they serve only as the interface and description of this
 non-commercial fan port (see the folders' `SOURCES.md`). There are also the author's own two payment codes.
 
-This is free software under the GNU General Public License, version 2 or (at your option) any later version; see [LICENSE](LICENSE).
+This is free software under the GNU General Public License, version 2 or (at your option) any later version; see [LICENSE](LICENSE). The loader was first based on [black-pc](https://github.com/Spark198rus/black-pc) (GPL-2.0-or-later).
 
 ## Thanks
 
-- [black-pc](https://github.com/Spark198rus/black-pc) (Spark198rus): where the loader began, a native port of BLACK.
 - [xemu](https://github.com/xemu-project/xemu) and [Cxbx-Reloaded](https://github.com/Cxbx-Reloaded/Cxbx-Reloaded): how the hardware behaves.
 - [XbSymbolDatabase](https://github.com/Cxbx-Reloaded/XbSymbolDatabase): recognising the XDK's library functions.
 - [SDL](https://github.com/libsdl-org/SDL): PlayStation, Switch and other controllers.

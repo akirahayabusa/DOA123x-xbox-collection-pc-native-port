@@ -170,28 +170,56 @@ void usage()
 // The game this program is for (the stub's NGB_GAME, BlackMainFor): Ninja Gaiden Black.exe 1, Ninja Gaiden.exe 2;
 // 0 = either (BlackMain: the old "Ninja Gaiden Black Any.exe", still working when it is left in a folder after an
 // update). It only decides the game started without one on the command line, and what the messages say.
-enum StubGame { kStubAny = 0, kStubBlack = 1, kStubNg04 = 2, kStubDoa = 3 }; // 3: Dead or Alive.exe, all four games
+// 3 was Dead or Alive.exe for the four games (0.1.0-t1): the one chosen in the launcher. 4-7: a program for each (kDoaPrograms).
+enum StubGame { kStubAny = 0, kStubBlack = 1, kStubNg04 = 2, kStubDoa = 3, kStubDoa1 = 4, kStubDoaX = 7 };
 int g_stub_game = kStubAny;
 bool g_game_from_default; // no game on the command line: found beside the program (launcher.ini, game folders)
 constexpr uint32_t kTitleBlack = 0x5443000D, kTitleNg04 = 0x54430003;
 const char *kLauncherName = "Ninja Gaiden Black&2004 PC Launcher.exe";
 const char *kDoaLauncherName = "Dead or Alive PC Launcher.exe";
 
-// Dead or Alive.exe started without a game: the one chosen in its launcher (launcher.ini module), from that game's folder
-// (game_dou holds 1 and 2 Ultimate), with the launcher's folders for the saves and the caches. = launcher_doa/src/main.cpp
-struct DoaModule {
-    const wchar_t *key, *folder, *xbe, *cache;
+// Dead or Alive's programs, in the stubs' order (kStubDoa1 + i): the launcher.ini module, the game's folder (game_dou holds 1 and
+// 2 Ultimate) and xbe, its cache, the program's file. = launcher_doa/src/main.cpp kModules
+struct DoaProgram {
+    const wchar_t *key, *folder, *xbe, *cache, *exe;
 };
-const DoaModule kDoaModules[] = {{L"doa2", L"game_dou", L"DOA2.xbe", L"dou"}, {L"doa1", L"game_dou", L"Doa1.xbe", L"dou"},
-                                 {L"doa3", L"game_doa3", L"default.xbe", L"doa3"}, {L"doax", L"game_doax", L"default.xbe", L"doax"}};
+const DoaProgram kDoaPrograms[] = {{L"doa1", L"game_dou", L"Doa1.xbe", L"dou", L"Dead or Alive 1 Ultimate.exe"},
+                                   {L"doa2", L"game_dou", L"DOA2.xbe", L"dou", L"Dead or Alive 2 Ultimate.exe"},
+                                   {L"doa3", L"game_doa3", L"default.xbe", L"doa3", L"Dead or Alive 3.exe"},
+                                   {L"doax", L"game_doax", L"default.xbe", L"doax", L"Dead or Alive Xtreme Beach Volleyball.exe"}};
+
+// The program beside this one for an xbe of Dead or Alive Ultimate's disc, whose two games start each other (a game over in 1
+// starts 2): the window, the taskbar and Windows' graphics preference are then the started game's. Empty: this program.
+} // namespace
+
+std::wstring doa_program_for(const std::wstring &xbe) // common.h
+{
+    if (!g_cfg.doa_program) return L"";
+    const std::wstring file = xbe.substr(xbe.find_last_of(L"\\/") + 1);
+    for (const DoaProgram &k : kDoaPrograms)
+        if (!_wcsicmp(k.folder, L"game_dou") && !_wcsicmp(k.xbe, file.c_str())) {
+            const std::wstring p = g_cfg.port_dir + L"\\" + k.exe;
+            return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES ? p : L"";
+        }
+    return L"";
+}
+
+namespace {
+
+// A Dead or Alive program started without a game: its own (the old Dead or Alive.exe: the one chosen in the launcher,
+// launcher.ini module), from the launcher's folder for it, with the launcher's folders for the saves and the caches
 std::wstring doa_default_game()
 {
     const std::wstring ini = g_cfg.port_dir + L"\\launcher.ini";
+    const DoaProgram *m = &kDoaPrograms[1];
     wchar_t v[MAX_PATH] = L"";
-    GetPrivateProfileStringW(L"launcher", L"module", L"doa2", v, MAX_PATH, ini.c_str());
-    const DoaModule *m = &kDoaModules[0];
-    for (const DoaModule &k : kDoaModules)
-        if (!_wcsicmp(k.key, v)) m = &k;
+    if (g_stub_game >= kStubDoa1 && g_stub_game <= kStubDoaX) {
+        m = &kDoaPrograms[g_stub_game - kStubDoa1];
+    } else {
+        GetPrivateProfileStringW(L"launcher", L"module", L"doa2", v, MAX_PATH, ini.c_str());
+        for (const DoaProgram &k : kDoaPrograms)
+            if (!_wcsicmp(k.key, v)) m = &k;
+    }
     const auto absolute = [](const std::wstring &p) { return (p.size() > 1 && (p[1] == L':' || p[0] == L'\\')) ? p : g_cfg.port_dir + L"\\" + p; };
     GetPrivateProfileStringW(L"launcher", m->folder, m->folder, v, MAX_PATH, ini.c_str());
     const std::wstring dir = absolute(v);
@@ -525,7 +553,7 @@ bool parse_args()
     // saves), else game\default.xbe (the release layout), else game\x21\default.xbe (run.bat's and 0.1.0's).
     // Ninja Gaiden.exe (2004) looks for the 2004 game the launcher installed instead: launcher.ini's game_ng04, else
     // game_ng04\default.xbe (the launcher's default folder for it). The other game found there is refused at load.
-    if (target.empty() && g_stub_game == kStubDoa) {
+    if (target.empty() && g_cfg.doa_program) {
         g_game_from_default = true;
         target = doa_default_game();
     }
@@ -851,7 +879,7 @@ int run(void *reserve, unsigned reserve_size)
         const bool relative = !(g_cfg.xbe_path.size() >= 2 && (g_cfg.xbe_path[1] == L':' || g_cfg.xbe_path[0] == L'\\'));
         if (g_game_from_default && relative) wcscpy_s(full, (g_cfg.port_dir + L"\\" + g_cfg.xbe_path).c_str());
         const bool ng04 = g_stub_game == kStubNg04;
-        const std::string launcher = g_stub_game == kStubDoa ? kDoaLauncherName : kLauncherName;
+        const std::string launcher = g_cfg.doa_program ? kDoaLauncherName : kLauncherName;
         if (ng04)
             startup_error("找不到《忍者龙剑传》（2004）。请打开启动器（" + launcher + "），在左上角切到「2004」，在「安装」页安装游戏。\n\n"
                           "Ninja Gaiden (2004) was not found (" + narrow(full) + ": " + err + ").\n\n"
@@ -1031,11 +1059,12 @@ int run(void *reserve, unsigned reserve_size)
 
 extern "C" __declspec(dllexport) int __cdecl BlackMain(void *reserve, unsigned reserve_size);
 
-// The stubs of Ninja Gaiden Black.exe (game 1), Ninja Gaiden.exe (game 2) and Dead or Alive.exe (3): which game a start without one is for.
+// The stubs of Ninja Gaiden Black.exe (game 1), Ninja Gaiden.exe (game 2) and the Dead or Alive programs (4-7; 3 the old
+// Dead or Alive.exe): which game a start without one is for.
 extern "C" __declspec(dllexport) int __cdecl BlackMainFor(void *reserve, unsigned reserve_size, int game)
 {
-    g_stub_game = game >= kStubBlack && game <= kStubDoa ? game : kStubAny;
-    g_cfg.doa_program = g_stub_game == kStubDoa;
+    g_stub_game = game >= kStubBlack && game <= kStubDoaX ? game : kStubAny;
+    g_cfg.doa_program = g_stub_game >= kStubDoa;
     return BlackMain(reserve, reserve_size);
 }
 

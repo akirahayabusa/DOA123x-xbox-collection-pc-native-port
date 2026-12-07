@@ -49,8 +49,8 @@ struct Config {
     std::wstring cache_dir;    // --cache-dir D: the hard disk's cache partitions (3-5) and partition table there instead: games that
                                // keep files of the same names in them can share the saves (Dead or Alive's launcher)
     std::wstring hdd_dir;      // host folder backing \Device\Harddisk0\PartitionN (default port_dir\savedata)
-    std::wstring log_path;     // default port_dir\black.log; Dead or Alive.exe's is hayabusa.log
-    bool doa_program = false;  // Dead or Alive.exe: its settings file is hayabusa.ini, where the notes here say black.ini
+    std::wstring log_path;     // default port_dir\black.log; the Dead or Alive programs' is hayabusa.log
+    bool doa_program = false;  // a Dead or Alive program: its settings file is hayabusa.ini, where the notes here say black.ini
     std::wstring launch_data;  // --launch-data FILE: the 4 KB XLAUNCH_DATA_PAGE the previous XBE left (XLaunchNewImage)
     std::vector<std::wstring> args; // the command line as given (without the program), for relaunching another XBE
     int xbe_arg = -1;               // index in args of the XBE path, -1 = none given
@@ -285,6 +285,7 @@ void error_box(const std::string &text); // logc + a message box (not with --bac
 std::string narrow(const std::wstring &w);
 std::wstring widen(const std::string &s);
 std::wstring host_full_path(const std::wstring &p); // absolute (kernel/k_file.cpp)
+std::wstring doa_program_for(const std::wstring &xbe); // the Dead or Alive program for Ultimate's Doa1.xbe / DOA2.xbe, or "" (main.cpp)
 
 // Request process exit; the host main thread performs it.
 void request_exit(int code, const char *why);

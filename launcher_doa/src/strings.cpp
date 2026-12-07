@@ -248,8 +248,8 @@ const Pair kText[(int)Str::Count] = {
     {L"游戏正在运行：保存的设定会在下次启动游戏时生效。", L"The game is running: saved settings take effect the next time it starts."},
     {L"点按键框，再按下新的键；Delete 清除，Esc 取消。一个键只对应一个输入。按住 Alt 时按键不会送进游戏。",
      L"Click a key box, then press the new key; Delete clears, Esc cancels. A key belongs to one input only. Keys do not reach the game while Alt is held."},
-    {L"玩家 1 的手柄（下面列表里的 1P）。左边是游戏收到的按钮，右边选由手柄的哪个按钮触发；十字键与摇杆不能改。",
-     L"Player 1\u2019s controller (1P in the list below). Left: the button the game gets; right: the controller button that presses it. Not the D-pad and sticks."},
+    {L"玩家 %d 的手柄（下面列表里的 %dP）。左边是游戏收到的按钮，右边选由手柄的哪个按钮触发；十字键与摇杆不能改。",
+     L"Player %d\u2019s controller (%dP in the list below). Left: the button the game gets; right: the controller button that presses it. Not the D-pad and sticks."},
     {L"把「控制」页恢复为默认：两位玩家的键盘用默认键位，手柄按钮不重映射，每个手柄一位玩家。\n"
      L"\n"
      L"按「保存」后才会生效；其他页的设定不受影响。",
@@ -272,11 +272,11 @@ const Pair kText[(int)Str::Count] = {
      L"\n"
      L"Keyboard and controllers work together; keys count only while the game window is in front. Ordinary keyboards "
      L"miss keys when many are held at once."},
-    {L"玩家 1 和玩家 2 的手柄各有一份设置：谁是玩家 1、谁是玩家 2，看下面「手柄分配」的列表；第三、第四个手柄用标准按钮。\n\n指定游戏里的每个按钮由手柄上的哪个按钮来按，例如把防御移到 LB/RB 习惯的位置。要交换两个按钮（如 A 与 B），两行都要改：A 行选 B，B 行选 A；只改一行时，那个手柄按钮会同时按下两个游戏按钮。改动只对这个游戏有效，不影响 Windows 和其他游戏。\n\n"
+    {L"四位玩家的手柄各有一份设置：谁是几 P，看下面「手柄分配」的列表。\n\n指定游戏里的每个按钮由手柄上的哪个按钮来按，例如把防御移到 LB/RB 习惯的位置。要交换两个按钮（如 A 与 B），两行都要改：A 行选 B，B 行选 A；只改一行时，那个手柄按钮会同时按下两个游戏按钮。改动只对这个游戏有效，不影响 Windows 和其他游戏。\n\n"
      L"Xbox 手柄的黑键 / 白键对应 PC 手柄的 RB / LB（肩键）。\n\n"
      L"支持的手柄：Xbox 与其他 XInput 手柄；PS3 / PS4 / PS5 手柄（PS3 需装驱动）、Switch Pro 手柄、Joy-Con（一对或单只）、"
      L"DirectInput 手柄与老手柄的 USB 转接器。按键按位置对应 Xbox 布局：最下面的键是 A、右边的键是 B，PS 手柄的触摸板按下等于 Back。",
-     L"Player 1\u2019s and player 2\u2019s controllers have settings of their own: the list under “Controller ports” shows which is whose; a third and fourth have the standard buttons.\n\n" L"Chooses which controller button presses each of the game\u2019s buttons, for example moving guard to where your hands expect it. To "
+     L"Each of the four players\u2019 controllers has settings of its own: the list under “Controller ports” shows which is whose.\n\n" L"Chooses which controller button presses each of the game\u2019s buttons, for example moving guard to where your hands expect it. To "
      L"swap two buttons (A and B, say) change both rows: B for A and A for B; with one row changed, that controller button presses "
      L"both game buttons. It applies to this game only, not to "
      L"Windows or other games.\n\nThe Xbox controller\u2019s Black / White buttons are the PC controller\u2019s RB / LB (shoulder buttons).\n\n"
@@ -521,8 +521,8 @@ const Pair kText[(int)Str::Count] = {
     {L"已安装", L"Installed"},
     {L"1 终极版是 4:3 的游戏，这里选什么都按 4:3 显示", L"1 Ultimate is a 4:3 game and shown so whatever is chosen here"},
     {L"默认", L"default"},
-    {L"玩家 1 键盘", L"Player 1 keys"},
-    {L"玩家 2 键盘", L"Player 2 keys"},
+    {L"1P 键盘", L"1P keys"},
+    {L"2P 键盘", L"2P keys"},
     {L"手柄分配", L"Controller ports"},
     {L"每个手柄一位玩家", L"A player each"},
     {L"都控制玩家 1", L"All are player 1"},
@@ -550,11 +550,8 @@ const Pair kText[(int)Str::Count] = {
      L"“Swap 1P / 2P”: the first controller is player 2, the second player 1. A single controller is then player 2, with player 1 on the keyboard.\n\n"
      L"“All are player 1”: every controller presses player 1’s buttons.\n\n"
      L"The keyboard’s two players are always there, whatever is chosen, so one controller and the keyboard are enough for two."},
-    {L"玩家 1 手柄", L"Player 1 pad"},
-    {L"玩家 2 手柄", L"Player 2 pad"},
-    {L"玩家 2 的手柄（下面列表里的 2P）。左边是游戏收到的按钮，右边选由手柄的哪个按钮触发；十字键与摇杆不能改。",
-     L"Player 2\u2019s controller (2P in the list below). Left: the button the game gets; right: the controller button that presses it. Not the D-pad and sticks."},
-    {L"下面选了「都控制玩家 1」，玩家 2 的手柄设置现在不起作用。", L"“All are player 1” is chosen below: player 2\u2019s controller settings have no effect now."},
+    {L"%dP 手柄", L"%dP pad"},
+    {L"下面选了「都控制玩家 1」，玩家 %d 的手柄设置现在不起作用。", L"“All are player 1” is chosen below: player %d\u2019s controller settings have no effect now."},
     {L"交换 1P / 2P", L"Swap 1P / 2P"},
     {L"已交换（点一下换回）", L"Swapped (click: back)"},
     {L"没有接手柄。接上后会显示在这里，按键时会亮。", L"No controller connected. One plugged in shows here and lights up when pressed."},

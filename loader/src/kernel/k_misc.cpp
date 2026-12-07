@@ -368,7 +368,8 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
         args.insert(args.begin(), {L"--doa-disc", std::to_wstring(g_cfg.doa_disc)});
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    std::wstring cmd = L"\"" + std::wstring(exe) + L"\"";
+    const std::wstring named = doa_program_for(xbe), program = named.empty() ? std::wstring(exe) : named;
+    std::wstring cmd = L"\"" + program + L"\"";
     for (const std::wstring &a : args) cmd += L" \"" + a + L"\"";
     STARTUPINFOW si = {sizeof si};
     PROCESS_INFORMATION pi = {};
@@ -383,7 +384,8 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    logf("[k] relaunched as process %lu on %s (log %s)", pi.dwProcessId, narrow(xbe).c_str(), narrow(new_log).c_str());
+    logf("[k] relaunched as process %lu, %s, on %s (log %s)", pi.dwProcessId, narrow(program.substr(program.find_last_of(L"\\/") + 1)).c_str(),
+         narrow(xbe).c_str(), narrow(new_log).c_str());
     return true;
 }
 
