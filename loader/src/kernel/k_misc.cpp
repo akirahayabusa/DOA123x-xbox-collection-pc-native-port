@@ -139,8 +139,8 @@ uint32_t __cdecl DbgPrint(const char *Format, ...)
 // --- EEPROM settings ---
 
 // The console's time zone, minutes from local time to UTC: the PC's as it is today (daylight saving in it, so the games
-// are given no rule of their own). The games show the date and time of replays and saves. The dashboard and programs
-// without a profile keep UTC.
+// are given no rule of their own). Games show the date and time of saves and replays with it (Dead or Alive 2's replays
+// were in UTC; which screens of Ninja Gaiden show one is not known). The dashboard and programs without a profile keep UTC.
 static uint32_t time_zone_bias()
 {
     if (running_unknown() || running_program(Program::Dashboard)) return 0;
