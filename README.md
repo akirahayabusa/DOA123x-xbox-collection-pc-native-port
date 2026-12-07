@@ -37,6 +37,17 @@
 <img src="docs/screenshots/doa/doax_vacation.jpg" alt="死或生 沙滩排球 假期" width="56.8%">
 </p>
 
+联网对战（Insignia）：
+
+<p>
+<img src="docs/screenshots/doa/doa2_online_mode.jpg" alt="死或生 2 终极版 模式选单的 DOA ONLINE" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_menu.jpg" alt="DOA ONLINE 主菜单" width="49.6%">
+</p>
+<p>
+<img src="docs/screenshots/doa/doa2_online_create.jpg" alt="建房" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_lobby.jpg" alt="大厅（语音耳机图标）" width="49.6%">
+</p>
+
 ## 功能
 
 **游戏**
@@ -91,7 +102,8 @@
 
 1. 启动器「联网」页打开「联网」。主机三选一：在黑之章移植里联网玩过就「从黑之章导入」；在 xemu 里注册过就「从 xemu 导入」；
    都没有就「新建主机」，再按「注册步骤」在移植版里注册 Insignia。
-2. 开着代理软件的 TUN 模式时，DNS 选「本地 InsigniaDNS.exe」（DNS 旁的「?」有说明），按「检查网络」确认。
+2. **联网对战时请关掉代理软件（Clash 等）的 TUN 模式**：开着 TUN 时游戏的连接会被分到不同线路，加入房间会失败；DNS 也会被截走。
+   一定要开 TUN 时，DNS 选「本地 InsigniaDNS.exe」（DNS 旁的「?」有说明），并在代理规则里让游戏程序直连。按「检查网络」确认。
 3. 进游戏：MODE SELECT（1 代在标题菜单）选「DOA ONLINE」，选玩家代号登录。第一次登录按提示安装游戏更新，约 1 分钟。
 4. 同一台主机不要同时在两处联网（例如黑之章和死或生同时开）。和同一路由器后面的电脑对战时，Windows 防火墙第一次询问时请允许。
 

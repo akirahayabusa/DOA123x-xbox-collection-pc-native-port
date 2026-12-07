@@ -37,6 +37,17 @@ Taken in this port, rendered at 2880×1440 and scaled down. Dead or Alive 1 Ulti
 <img src="docs/screenshots/doa/doax_vacation.jpg" alt="Dead or Alive Xtreme Beach Volleyball, vacation" width="56.8%">
 </p>
 
+Online play (Insignia):
+
+<p>
+<img src="docs/screenshots/doa/doa2_online_mode.jpg" alt="Dead or Alive 2 Ultimate: DOA ONLINE in the mode menu" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_menu.jpg" alt="the DOA ONLINE menu" width="49.6%">
+</p>
+<p>
+<img src="docs/screenshots/doa/doa2_online_create.jpg" alt="hosting a match" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_lobby.jpg" alt="the lobby (with the voice headset icon)" width="49.6%">
+</p>
+
 ## Features
 
 **Games**
@@ -93,7 +104,9 @@ Requirements: 64-bit Windows 10 / 11, a graphics card with Direct3D 9 and a rece
 
 1. On the launcher's Online page switch Online on. For the console, one of three: played online in the Ninja Gaiden Black port, From Black; registered
    in xemu, Import; neither, New console and then How to register, to register with Insignia in the port.
-2. With a proxy's TUN mode on, choose Local InsigniaDNS.exe for DNS (the "?" by DNS explains), then Check network.
+2. **Turn a proxy's (Clash etc.) TUN mode off for online fights**: with TUN on the game's connections go out different ways and joining a match fails;
+   DNS is captured too. If TUN must stay on, choose Local InsigniaDNS.exe for DNS (the "?" by DNS explains) and let the game programs go direct in the
+   proxy's rules. Then Check network.
 3. In the game: MODE SELECT (1 Ultimate: the title menu) → DOA ONLINE → your gamertag. At the first sign-in install the title update as asked, about a minute.
 4. One console must not be online in two places at once (Ninja Gaiden Black and Dead or Alive, say). Fighting a PC behind the same router, allow the
    game when Windows Firewall first asks.

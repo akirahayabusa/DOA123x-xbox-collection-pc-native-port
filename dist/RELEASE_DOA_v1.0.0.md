@@ -26,7 +26,7 @@
 
 | | 现状 |
 |---|---|
-| 联网 | 登录、各个联网菜单、建房、搜房都实测过；两台电脑之间完整打一场还没有测过（作者暂时只有一台电脑），欢迎回报 |
+| 联网 | 登录、各个联网菜单、建房、搜房都实测过；和异地朋友完整打过对战（2026-12-07）。**对战时请关掉代理软件的 TUN 模式**，开着时加入房间会失败 |
 | 语音 | 耳机能被游戏识别，录音和播放的数据按时流动；和对手互相听到还没有测过 |
 | 同一主机 | 同一台主机（同一套主机文件）不要同时在两处联网，例如黑之章和死或生同时开 |
 | 防火墙 | 和同一路由器后面的电脑对战时，Windows 防火墙第一次询问请允许 |
@@ -70,7 +70,7 @@
 
 | | State |
 |---|---|
-| Online play | sign-in, every online menu, hosting and searching were tested; a whole fight between two PCs was not yet (the author has one PC for now): reports welcome |
+| Online play | sign-in, every online menu, hosting and searching were tested; whole fights with a friend elsewhere were played (2026-12-07). **Turn a proxy's TUN mode off for fights**: with it on, joining a match fails |
 | Voice | the game finds the headset and the audio moves in time; hearing each other was not tested yet |
 | One console | one console (one set of console files) must not be online in two places at once, e.g. Ninja Gaiden Black and Dead or Alive together |
 | Firewall | fighting a PC behind the same router, allow the game when Windows Firewall first asks |
