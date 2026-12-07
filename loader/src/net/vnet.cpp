@@ -57,7 +57,7 @@ void krb_error_log(const uint8_t *p, int n)
         if (!item(body, body + len, &t2, &b2, &l2) || t2 != 0x02 || l2 < 1 || l2 > 4) return;
         int32_t code = (int8_t)p[b2];
         for (int i = 1; i < l2; i++) code = code << 8 | p[b2 + i];
-        const char *name = code == 6 ? "client unknown" : code == 7 ? "server unknown" : code == 18 ? "client revoked"
+        const char *name = code == 6 ? "client unknown" : code == 7 ? "server unknown" : code == 12 ? "KDC policy rejects the request" : code == 18 ? "client revoked"
                          : code == 23 ? "key expired" : code == 24 ? "pre-authentication failed (wrong key)"
                          : code == 25 ? "pre-authentication required" : code == 37 ? "clock skew too great"
                          : code == 41 ? "message modified" : code == 60 ? "generic" : "";
@@ -835,6 +835,13 @@ void choose_guest_address()
     const std::string wanted = narrow(g_cfg.online_lan_ip);
     in_addr w = {};
     const bool named = !wanted.empty() && inet_pton(AF_INET, wanted.c_str(), &w) == 1;
+    // online_dns_mode = console: the console's own DNS setting is often this PC's InsigniaDNS, at this PC's address;
+    // an Xbox at that address would take its DNS server for itself and never send a query (the Ninja Gaiden port's
+    // review, 2026-12-07). Kept at 10.0.2.15 then, unless online_lan_ip names an address.
+    if (g_cfg.online_dns_console && !named) {
+        logf("[net] online_dns_mode = console: the Xbox stays at 10.0.2.15 (its DNS may be this PC's own address)");
+        return;
+    }
     const ULONG flags = GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
     ULONG size = 0;
     GetAdaptersAddresses(AF_INET, flags, nullptr, nullptr, &size);
@@ -851,6 +858,9 @@ void choose_guest_address()
                 const auto *sin = (const sockaddr_in *)u->Address.lpSockaddr;
                 const uint32_t ip = ntohl(sin->sin_addr.s_addr);
                 if (sin->sin_family != AF_INET || (ip >> 16) == 0xA9FE || (named && ip != ntohl(w.s_addr))) continue;
+                // a PC inside 10.0.2.0/24 itself (a VirtualBox / QEMU guest): its address could be the virtual gateway or
+                // DNS, and udp() drops that network as the virtual one; the Xbox stays at 10.0.2.15 (Ninja Gaiden's review)
+                if ((ip & 0xFFFFFF00) == NET) continue;
                 const int bits = std::min<int>(std::max<int>(u->OnLinkPrefixLength, 8), 30);
                 g_guest_ip = ip;
                 g_lan_mask = 0xFFFFFFFFu << (32 - bits);
@@ -923,7 +933,7 @@ void vnet_start()
         DWORD rc = NotifyIpInterfaceChange(AF_INET, interface_changed, nullptr, FALSE, &g_ifc_notify);
         if (rc != NO_ERROR) logf("[net] NotifyIpInterfaceChange failed (%lu): the system DNS list is read at start only", rc);
     }
-    logf("[net] virtual network up: Xbox 10.0.2.15, gateway 10.0.2.2, DNS relay to %s (%s)", ip_str(g_dns_server).c_str(),
+    logf("[net] virtual network up: Xbox %s, gateway %s, DNS relay to %s (%s)", ip_str(g_guest_ip).c_str(), ip_str(g_lan_gw).c_str(), ip_str(g_dns_server).c_str(),
          g_cfg.online_dns_console ? "10.0.2.3 only; other servers as the console's settings name them"
          : g_dns_pc              ? "every DNS query, to InsigniaDNS"
                                  : "Xbox Live names to Insignia, others to the system DNS");
