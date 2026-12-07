@@ -22,7 +22,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # The version block in each program's Properties > Details (version.rc.in): product, version, description.
-set(DOA_VERSION_STRING "1.0.1") # the Dead or Alive programs and their launcher; -tN: a test version
+set(DOA_VERSION_STRING "1.0.2") # the Dead or Alive programs and their launcher; -tN: a test version
 function(ngb_version_info target type desc file)
   set(NGB_RC_TYPE ${type})
   set(NGB_RC_DESC "${desc}")

@@ -123,7 +123,7 @@
 
 ## 使用
 
-1. 下载 **[doa-pc-1.0.1-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.1-win32.zip)**（5 MB），解压到一个能写入的文件夹（不要放在 `Program Files`）。
+1. 下载 **[doa-pc-1.0.2-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.2-win32.zip)**（5 MB），解压到一个能写入的文件夹（不要放在 `Program Files`）。
 2. 运行 `Dead or Alive PC Launcher.exe`，左上角选游戏。
 3. 在「安装」页选你自己的美版零售原版光盘镜像（`.iso`）。终极版有两张光盘，装任意一张，DOA1U 和 DOA2U 就都能玩。
 4. 按「开始游戏」。`Alt+Enter` 切换窗口和全屏。

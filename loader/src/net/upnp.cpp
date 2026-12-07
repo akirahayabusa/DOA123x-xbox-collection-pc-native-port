@@ -1,8 +1,8 @@
 // UPnP port forwarding for online play (net/upnp.h). Xbox Live peers connect to each other directly on UDP 3074; behind
 // a home router a peer elsewhere reaches this PC only if the router lets it in. A router with UPnP (an Internet Gateway
 // Device) does that when asked: the forwarding is added when the Xbox opens its port and taken away at exit. A
-// forwarding of that port to another device of the home is left alone (only one of them can have it); one left by
-// this port (a crash) is recognised by its description and made again.
+// forwarding of that port made by anything else (another device of the home, or this PC's own Teredo) is left alone and
+// the next port used; one left by this port (a crash) is recognised by its description and made again.
 //
 // A small client of its own, every socket bound to this PC's LAN address: Windows' UPnP client (HNetCfg.NATUPnP) looks
 // for the router through the default route, and with a proxy's TUN adapter that route is the TUN, which never reaches
@@ -202,17 +202,21 @@ void forward(uint16_t external, uint16_t host_port)
         SetEvent(g_done);
         return;
     }
-    // The port itself, else the next few: a router port already forwarded to another device of the home (Windows'
-    // Teredo of another PC takes UDP 3074: "Teredo 192.168.2.42:3074->3074 UDP", 2026-12-07) is left to it, and the
+    // The port itself, else the next few: a router port already forwarded by someone else, to another device of the home
+    // or to this PC (Windows' Teredo takes UDP 3074: "Teredo 192.168.2.42:3074->3074 UDP", 2026-12-07), is left to it, and the
     // forwarding made from the next free one. A router keeps a forwarding's outside port for this PC's own packets
     // from that inside port, so Xbox Live sees, and gives peers, the port that leads here.
     bool ok = false;
-    for (uint16_t outside = external; outside < external + 6; outside++) {
+    uint16_t outside = external;
+    for (; outside < external + 6; outside++) {
         std::string have = soap("GetSpecificPortMappingEntry", port_args(outside), &ok);
-        if (ok) { // already there: ours (this PC, or our description) or another device's
+        if (ok) { // already there: ours (our description) or someone else's, this PC's own Teredo included
             const std::string client = xml_value(have, "NewInternalClient"), desc = xml_value(have, "NewPortMappingDescription");
-            if (client != me && desc != kDescription) {
-                logf("[net] UPnP: the router's UDP %u already goes to %s (another device of this home, \"%s\"): left as it is",
+            // A router that keeps no description: a forwarding to this very address and port is taken for ours too
+            const bool ours = desc == kDescription ||
+                              (desc.empty() && client == me && xml_value(have, "NewInternalPort") == std::to_string(host_port));
+            if (!ours) {
+                logf("[net] UPnP: the router's UDP %u already goes to %s (\"%s\", not this port's): left as it is",
                      outside, client.c_str(), desc.c_str());
                 continue;
             }
@@ -232,6 +236,8 @@ void forward(uint16_t external, uint16_t host_port)
         }
         break;
     }
+    if (outside == external + 6)
+        logf("[net] UPnP: the router's UDP %u-%u are all forwarded elsewhere: nothing forwarded to this PC", external, external + 5);
     SetEvent(g_done);
 }
 
