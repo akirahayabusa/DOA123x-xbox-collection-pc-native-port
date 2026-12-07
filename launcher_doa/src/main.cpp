@@ -141,14 +141,26 @@ enum {
     kHitHelpImage, kHitHelpInstalled, kHitHelpClose, kHitAskYes, kHitAskNo, kHitDefaultPath, kHitResetPage,
     kHitSave, kHitDiscard, kHitAskAlt,
     kHitHelpSet = 400, // + the setting's index in kSettingHelp: its "?"
-    kHitMode = 200, kHitAspect = 210, kHitAa = 230, kHitGpu = 260, kHitListClose = 269,
-    kHitGain = 270, kHitGamma, kHitWin = 280, kHitVsync = 290, kHitHud = 294, kHitFsRes = 296, kHitResList = 300, kHitAniso = 340,
-    kHitSysLang = 350, kHitAudioMode = 360, kHitDigital = 364, kHitPresent = 384, kHitExcl60 = 386,
+    kHitMode = 200, kHitAspect = 210, kHitAa = 230, kHitSeam = 240, kHitFx = 250, kHitGpu = 260, kHitListClose = 269,
+    kHitGain = 270, kHitGamma, kHitWin = 280, kHitVsync = 290, kHitHud = 294, kHitFsRes = 296, kHitBudget = 298, kHitResList = 300,
+    kHitShadow = 320, kHitAniso = 340, kHitSysLang = 350, kHitAudioMode = 360, kHitDigital = 364, kHitShadowSoft = 370,
+    kHitCpuMode = 380, kHitPresent = 384, kHitExcl60 = 386, kHitFixedClock = 390,
     kHitCtlTab = 600, kHitPadPorts = 610, kHitPadSwap = 612, kHitKey = 620, kHitPadMap = 700, // + input * 2 + slot; + button * 16 (+ 1 + row: its list)
     kHitWebsite = 490, kHitClearCache = 495, kHitOpenSaves = 500, kHitBackupNow, kHitOpenBackups, kHitImport, kHitRestore = 510,
     kHitModule = 580, // + an index into kModules
 };
 static_assert(kHitWebsite + 4 <= kHitClearCache && kHitImport < kHitRestore, "button ids overlap");
+// The Start page's switches (as Ninja Gaiden's launcher has them): the card and the click share this table
+struct StartToggle {
+    int base;
+    Str title, note;
+    const char *key;
+};
+constexpr StartToggle kStartToggles[] = {
+    {kHitFixedClock, Str::FixedClock, Str::FixedClockNote, "timer_vblank"},
+};
+// Shadow maps at these times their Xbox size (hayabusa.ini shadow; the game program's default 4)
+const int kShadowScales[4] = {1, 4, 8, 16};
 constexpr int kMsaaLevels[3] = {2, 4, 8}; // the anti-aliasing list's MSAA rows (hayabusa.ini msaa)
 // Render resolution: "the window's size" or 1x to 10x the game's 720x480 buffer (the game asks for 720x480 at
 // CreateDevice; the log). Widescreen widens the width by 4/3 (anamorphic); a width is at most 8192, Direct3D 9's
@@ -180,6 +192,11 @@ const struct {
     {Str::Gamma, Str::HelpGamma},
     {Str::Resolution, Str::HelpResolution},
     {Str::TexFilter, Str::HelpTexFilter},
+    {Str::ShadowQuality, Str::HelpShadowQuality},
+    {Str::ShadowSoft, Str::HelpShadowSoft},
+    {Str::SeamFill, Str::HelpSeamFill},
+    {Str::EffectsNative, Str::HelpEffectsNative},
+    {Str::CompileBudget, Str::HelpCompileBudget},
     {Str::AntiAlias, Str::HelpAntiAlias},
     {Str::VSync, Str::HelpVSync},
     {Str::PerfHud, Str::HelpPerfHud},
@@ -1112,6 +1129,20 @@ struct Painter {
         return s + aspect_name(aspect_index(true));
     }
 
+    // A row between Play and the summary: title, when to use it, and the switch on one line. kStartToggles owns the ids and
+    // the hayabusa.ini key, so drawing and clicking stay in step.
+    void start_toggle(const StartToggle &t, D2D1_RECT_F f)
+    {
+        const bool on = port_ini(t.key) == "1";
+        fill(f, kInk, 0.55f, 4);
+        stroke(f, kInk3, 1.0f, 4);
+        fill({f.left, f.top + 6, f.left + 2, f.bottom - 6}, kGold, 0.75f);
+        const float row = f.top + 5;
+        text(S(t.title), {f.left + 16, row, f.left + 172, row + 30}, 14, kBone, 1.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        text(S(t.note), {f.left + 180, row, f.right - 132, row + 30}, 10, kAsh, 0.82f);
+        segmented(t.base, f.right - 122, row, {S(Str::On), S(Str::Off)}, on ? 0 : 1, 50);
+    }
+
     void start_page()
     {
         const float x = kNavW + 56;
@@ -1146,6 +1177,10 @@ struct Painter {
         if (!ready) {
             fill({b.right + 10, b.top, b.right + 430, b.bottom}, kInk, 0.78f, 4);
             text(S(Str::NotReady), {b.right + 20, b.top, b.right + 420, b.bottom}, 13.5f, kAsh);
+        } else {
+            // the fixed game clock (hayabusa.ini timer_vblank): the console's 59.94 Hz, never lined up with the screen; a way to
+            // rule the lining-up out, not a speed fix (Ninja Gaiden 2.3.1.2)
+            for (const StartToggle &t : kStartToggles) start_toggle(t, {x, 330, x + 620, 370});
         }
         // the summary card
         D2D1_RECT_F c = {x, 372, x + 620, 372 + 3 * 46 + 24};
@@ -1165,6 +1200,12 @@ struct Painter {
         wchar_t foot[160];
         swprintf(foot, 160, S(Str::Footer), L"" GAME_VERSION);
         text(foot, {x, kH - 44, x + 700, kH - 20}, 12, kAsh, 0.75f);
+        // CPU cores (hayabusa.ini multicore): one core like the Xbox (default), or Windows spreads the game's threads
+        // (experimental). Saved at once: this page has no Save button.
+        float cy = c.bottom + 22;
+        text(S(Str::CpuMode), {x, cy, x + 130, cy + 30}, 13.5f, kAsh);
+        segmented(kHitCpuMode, x + 130, cy, {S(Str::CpuSingle), S(Str::CpuAuto)}, port_ini("multicore") == "1" ? 1 : 0, 170);
+        text(S(Str::CpuNote), {x + 130, cy + 38, x + 760, cy + 94}, 12, kAsh, 0.8f);
     }
 
     // A button: primary = blood red, else outlined. Registers its hit when enabled.
@@ -1654,11 +1695,17 @@ struct Painter {
     void graphics_page()
     {
         D2D1_RECT_F c;
-        float y = settings_page(Str::NavGraphics, Str::Rendering, 7, &c);
+        float y = settings_page(Str::NavGraphics, Str::Rendering, 12, &c);
         const float lx = c.left + 26, cx = c.left + 210;
         auto label = [&](Str s) { setting_label(s, lx, y, cx); };
         label(Str::Resolution);
         resolution_list(cx, y - 2, c.right - 26);
+        y += 40;
+        label(Str::ShadowQuality); // hayabusa.ini shadow: only Xtreme Beach Volleyball draws a shadow map of the four
+        shadow_list(cx, y - 2);
+        y += 40;
+        label(Str::ShadowSoft); // hayabusa.ini shadowsoft: the shadow map's percentage-closer filtering (loader d3d/pshader.cpp)
+        segmented(kHitShadowSoft, cx, y, {S(Str::On), S(Str::Off)}, port_ini("shadowsoft") == "0" ? 1 : 0, 72);
         y += 40;
         label(Str::TexFilter);
         aniso_list(cx, y - 2);
@@ -1686,10 +1733,22 @@ struct Painter {
         segmented(kHitPresent, cx, y, {S(Str::On), S(Str::Off)}, port_ini("low_latency_present") == "1" ? 0 : 1, 72);
         text(S(Str::PresentEarlyNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
         y += 40;
+        label(Str::SeamFill); // hayabusa.ini seamfill: off unless set
+        segmented(kHitSeam, cx, y, {S(Str::On), S(Str::Off)}, port_ini("seamfill") == "1" ? 0 : 1, 72);
+        y += 40;
+        label(Str::EffectsNative); // hayabusa.ini effectsnative: the small effect buffers (2 Ultimate's glow) at their Xbox size
+        segmented(kHitFx, cx, y, {S(Str::On), S(Str::Off)}, port_ini("effectsnative") == "1" ? 0 : 1, 72);
+        y += 40;
         label(Str::PerfHud); // hayabusa.ini perfhud: the loader's overlay (d3d/perfhud.cpp)
         segmented(kHitHud, cx, y, {S(Str::On), S(Str::Off)}, port_ini("perfhud") == "1" ? 0 : 1, 72);
         text(S(Str::PerfHudNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
         y += 40;
+        label(Str::CompileBudget); // hayabusa.ini compile_budget: ms a frame compiled at once, the rest on threads (-1 off; experimental)
+        {
+            std::string b = port_ini("compile_budget");
+            segmented(kHitBudget, cx, y, {S(Str::On), S(Str::Off)}, !b.empty() && atof(b.c_str()) >= 0 ? 0 : 1, 72);
+        }
+        text(S(Str::CompileBudgetNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
 
         D2D1_RECT_F c2 = {c.left, c.bottom + 14, c.right, c.bottom + 14 + 92};
         float y2 = card(c2, S(Str::GpuCard), help_id(Str::GpuCard));
@@ -1712,6 +1771,20 @@ struct Painter {
             if (msaa == kMsaaLevels[i]) sel = 2 + i;
         }
         drop_list(kHitAa, x, y, {200, 380, 110, 0}, {rows[sel].a, L"", L""}, rows, sel, S(Str::AaNote));
+    }
+
+    // Shadow quality: the shadow map at 1x (the Xbox's), 4x (default), 8x or 16x its size (hayabusa.ini shadow)
+    void shadow_list(float x, float y)
+    {
+        std::string v = port_ini("shadow");
+        int cur = v.empty() ? 4 : atoi(v.c_str()), sel = 1;
+        std::vector<ListRow> rows = {{S(Str::ShadowLow), S(Str::ShadowXbox), L"1\u00D7"},
+                                     {S(Str::ShadowMid), S(Str::ShadowDefault), L"4\u00D7"},
+                                     {S(Str::ShadowHigh), L"", L"8\u00D7"},
+                                     {S(Str::ShadowUltra), L"", L"16\u00D7"}};
+        for (int i = 0; i < 4; i++)
+            if (cur == kShadowScales[i]) sel = i;
+        drop_list(kHitShadow, x, y, {200, 340, 90, 0}, {rows[sel].a, L"", rows[sel].c}, rows, sel, S(Str::ShadowNote));
     }
 
     // Texture filtering: off (as the game sets: linear) or anisotropic 2x-16x (hayabusa.ini aniso)
@@ -2328,6 +2401,11 @@ void reset_page(Page p)
         port_ini_set("render_factor", "1.00");
         port_ini_set("scale", "3");
         port_ini_set("aniso", "1");
+        port_ini_set("shadow", "4");
+        port_ini_set("shadowsoft", "1");
+        port_ini_set("seamfill", "0");
+        port_ini_set("effectsnative", "0");
+        port_ini_set("compile_budget", "-1");
         port_ini_set("aa", "1");
         port_ini_set("msaa", "0");
         port_ini_set("vsync", "0");
@@ -2514,6 +2592,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             if (g.ctl_tab >= 2 && g.list_open >= kHitPadMap && g.list_open < kHitPadMap + keys::kButtons * 16 && row >= 0 && row < keys::kButtons)
                 port_ini_set((std::string(kPadPrefix[g.ctl_tab - 2]) + keys::input_ini((g.list_open - kHitPadMap) / 16)).c_str(), keys::input_ini(row));
             if (g.list_open == kHitAniso && row >= 0 && row < 5) port_ini_set("aniso", std::to_string(kAnisoLevels[row]));
+            if (g.list_open == kHitShadow && row >= 0 && row < 4) port_ini_set("shadow", std::to_string(kShadowScales[row]));
             if (g.list_open == kHitAa && row >= 0 && row < 5) { // off, FXAA, MSAA 2x / 4x / 8x
                 port_ini_set("aa", row == 1 ? "1" : "0");
                 port_ini_set("msaa", row >= 2 ? std::to_string(kMsaaLevels[row - 2]) : std::string("0"));
@@ -2610,6 +2689,20 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         else if (id == kHitDefaultPath && !installing()) set_game_folder(default_game_folder());
         else if (id == kHitResetPage) g.ask = kAskReset;
         else if (id >= kHitPresent && id < kHitPresent + 2) port_ini_set("low_latency_present", id == kHitPresent ? "1" : "0");
+        else if (id >= kHitSeam && id < kHitSeam + 2) port_ini_set("seamfill", id == kHitSeam ? "1" : "0");
+        else if (id >= kHitFx && id < kHitFx + 2) port_ini_set("effectsnative", id == kHitFx ? "1" : "0");
+        else if (id >= kHitBudget && id < kHitBudget + 2) port_ini_set("compile_budget", id == kHitBudget ? "4" : "-1");
+        else if (id >= kHitShadowSoft && id < kHitShadowSoft + 2) port_ini_set("shadowsoft", id == kHitShadowSoft ? "1" : "0");
+        else if (id >= kHitCpuMode && id < kHitCpuMode + 2) { // the Start page: written at once, it has no Save button
+            port_ini_write("multicore", id == kHitCpuMode ? "0" : "1");
+            g_pending.erase("multicore");
+        } else if (id >= kHitFixedClock && id < kHitFixedClock + 2) {
+            for (const StartToggle &t : kStartToggles)
+                if (id >= t.base && id < t.base + 2) { // written at once, as the CPU cores
+                    port_ini_write(t.key, id == t.base ? "1" : "0");
+                    g_pending.erase(t.key);
+                }
+        }
         else if (id >= kHitExcl60 && id < kHitExcl60 + 2) port_ini_set("exclusive_60hz", id == kHitExcl60 ? "1" : "0");
         else if (id >= kHitVsync && id < kHitVsync + 2) port_ini_set("vsync", id == kHitVsync ? "1" : "0");
         else if (id >= kHitFsRes && id < kHitFsRes + 2) port_ini_set("fullscreen_res", id == kHitFsRes ? "screen" : "window");
@@ -2621,7 +2714,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             port_ini_set("audio_dts", k >= 2 ? "1" : "0");
         }
         else if (id >= kHitHud && id < kHitHud + 2) port_ini_set("perfhud", id == kHitHud ? "1" : "0");
-        else if (id == kHitGpu || id == kHitResList || id == kHitMode || id == kHitAspect || id == kHitWin || id == kHitAniso || id == kHitAa || id == kHitSysLang) {
+        else if (id == kHitGpu || id == kHitResList || id == kHitMode || id == kHitAspect || id == kHitWin || id == kHitAniso || id == kHitAa || id == kHitSysLang || id == kHitShadow) {
             g.list_open = id;
             g.list_scroll = g.list_scroll_max = 0;
         }
