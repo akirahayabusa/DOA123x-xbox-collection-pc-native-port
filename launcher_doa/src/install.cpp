@@ -243,6 +243,210 @@ bool check_game(const std::wstring &dir, std::wstring *detail, Edition *edition)
     return true;
 }
 
+namespace {
+
+bool is_file(const std::wstring &p)
+{
+    DWORD a = GetFileAttributesW(p.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+bool is_dir(const std::wstring &p)
+{
+    DWORD a = GetFileAttributesW(p.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+// The title update's two programs (loader/src/build_profile.h kProfileDoa2Tu, kProfileDoa1Tu)
+const struct {
+    const wchar_t *file;
+    const char *sha256;
+} kUpdate[] = {
+    {L"doa2.xbe", "4a9e2a25e129faced5ec2ceb1a6ff8a4b81eb271d5ea23474c67a37874d97b4e"},
+    {L"doa1.xbe", "f4777aa2f252e8d3c9afcee4f875c98b96f5946bb2ab67c0cf8eeca1729b12c7"},
+};
+const wchar_t kExportFolder[] = L"Dead or Alive Ultimate Update";
+
+std::wstring doa_tdata(const std::wstring &hdd) { return hdd + L"\\Partition1\\TDATA\\54430006"; }
+
+// u holds both programs of the known build
+bool known_update(const std::wstring &u)
+{
+    for (const auto &f : kUpdate)
+        if (!is_file(u + L"\\" + f.file) || sha256_file(u + L"\\" + f.file) != f.sha256) return false;
+    return true;
+}
+
+uint64_t tree_bytes(const std::wstring &dir)
+{
+    uint64_t n = 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) n += tree_bytes(dir + L"\\" + fd.cFileName);
+        else n += (uint64_t)fd.nFileSizeHigh << 32 | fd.nFileSizeLow;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return n;
+}
+
+// A content package's name: ContentMeta.xbx holds UTF-16 text after its signed header, "[default]" then Name="..."
+std::wstring content_name(const std::wstring &dir)
+{
+    HANDLE h = CreateFileW((dir + L"\\ContentMeta.xbx").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return L"";
+    std::vector<uint8_t> b(64 * 1024);
+    DWORD got = 0;
+    ReadFile(h, b.data(), (DWORD)b.size(), &got, nullptr);
+    CloseHandle(h);
+    b.resize(got & ~1u);
+    std::wstring text((const wchar_t *)b.data(), b.size() / 2);
+    size_t at = text.find(L"[default]");
+    size_t name = text.find(L"Name=\"", at == std::wstring::npos ? 0 : at);
+    if (name == std::wstring::npos) return L"";
+    name += 6;
+    size_t end = text.find(L'"', name);
+    if (end == std::wstring::npos || end - name > 64) return L"";
+    return text.substr(name, end - name);
+}
+
+bool remove_tree(const std::wstring &dir)
+{
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+            std::wstring p = dir + L"\\" + fd.cFileName;
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
+            else {
+                SetFileAttributesW(p.c_str(), FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(p.c_str());
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    return RemoveDirectoryW(dir.c_str()) != 0;
+}
+
+// Copies every file under from into to (folders made), replacing files of the same name.
+bool copy_tree(const std::wstring &from, const std::wstring &to, std::wstring *error)
+{
+    if (!make_dirs(to)) {
+        *error = L"cannot make " + to;
+        return false;
+    }
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((from + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return true;
+    bool ok = true;
+    do {
+        if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+        std::wstring a = from + L"\\" + fd.cFileName, b = to + L"\\" + fd.cFileName;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = copy_tree(a, b, error);
+        else if (!CopyFileW(a.c_str(), b.c_str(), FALSE)) {
+            *error = L"cannot copy " + a;
+            ok = false;
+        } else {
+            SetFileAttributesW(b.c_str(), FILE_ATTRIBUTE_NORMAL);
+        }
+    } while (ok && FindNextFileW(h, &fd));
+    FindClose(h);
+    return ok;
+}
+
+} // namespace
+
+UpdateState update_state(const std::wstring &hdd)
+{
+    const std::wstring u = doa_tdata(hdd) + L"\\$u";
+    if (!is_dir(u)) return UpdateState::None;
+    return known_update(u) ? UpdateState::Known : UpdateState::Other;
+}
+
+bool install_update(const std::wstring &src, const std::wstring &hdd, std::wstring *error)
+{
+    // the folder holding $u: the export's layout, a TDATA\54430006 folder (another hard disk), or $u's parent; or $u itself
+    std::wstring base, u;
+    for (const std::wstring &c : {src + L"\\" + kExportFolder + L"\\content", src + L"\\content", src + L"\\TDATA\\54430006",
+                                  src + L"\\54430006", src})
+        if (is_dir(c + L"\\$u")) {
+            base = c, u = c + L"\\$u";
+            break;
+        }
+    if (u.empty() && is_file(src + L"\\" + kUpdate[0].file)) u = src;
+    if (u.empty()) {
+        *error = L"no $u folder, and no doa2.xbe";
+        return false;
+    }
+    if (!known_update(u)) {
+        *error = L"doa2.xbe / doa1.xbe: missing or another build";
+        return false;
+    }
+    const std::wstring t = doa_tdata(hdd);
+    if (_wcsicmp(u.c_str(), (t + L"\\$u").c_str()) == 0) return true; // the hard disk's own
+    if (!copy_tree(u, t + L"\\$u", error)) return false;
+    if (!base.empty() && is_dir(base + L"\\$c") && !copy_tree(base + L"\\$c", t + L"\\$c", error)) return false;
+    return true;
+}
+
+std::vector<ContentItem> installed_content(const std::wstring &hdd)
+{
+    std::vector<ContentItem> out;
+    const std::wstring t = doa_tdata(hdd);
+    if (is_dir(t + L"\\$u")) out.push_back({L"$u", L"", tree_bytes(t + L"\\$u")});
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((t + L"\\$c\\*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
+            std::wstring d = t + L"\\$c\\" + fd.cFileName;
+            std::wstring name = content_name(d);
+            out.push_back({fd.cFileName, name.empty() ? std::wstring(fd.cFileName) : name, tree_bytes(d)});
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    return out;
+}
+
+bool remove_content(const std::wstring &hdd, const std::wstring &id, std::wstring *error)
+{
+    // only the update folder or a content id (16 hex digits) under this title's folder
+    bool hex = id.size() == 16 && std::all_of(id.begin(), id.end(), [](wchar_t c) { return iswxdigit(c) != 0; });
+    if (id != L"$u" && !hex) {
+        *error = L"not a content id: " + id;
+        return false;
+    }
+    std::wstring dir = doa_tdata(hdd) + (id == L"$u" ? std::wstring(L"\\$u") : L"\\$c\\" + id);
+    if (!is_dir(dir)) return true;
+    if (!remove_tree(dir)) {
+        *error = L"cannot delete " + dir + L" (is the game running?)";
+        return false;
+    }
+    return true;
+}
+
+bool export_update(const std::wstring &hdd, const std::wstring &dest, std::wstring *made, std::wstring *error)
+{
+    const std::wstring t = doa_tdata(hdd);
+    bool have_u = is_dir(t + L"\\$u"), have_c = is_dir(t + L"\\$c");
+    if (!have_u && !have_c) {
+        *error = L"nothing installed";
+        return false;
+    }
+    std::wstring out = dest + L"\\" + kExportFolder + L"\\content";
+    if (!make_dirs(out)) {
+        *error = L"cannot make " + out;
+        return false;
+    }
+    if (have_u && !copy_tree(t + L"\\$u", out + L"\\$u", error)) return false;
+    if (have_c && !copy_tree(t + L"\\$c", out + L"\\$c", error)) return false;
+    *made = dest + L"\\" + kExportFolder;
+    return true;
+}
+
 void extract(const std::wstring &iso, const std::wstring &dest, Progress &p)
 {
     auto fail = [&](const std::wstring &why) {

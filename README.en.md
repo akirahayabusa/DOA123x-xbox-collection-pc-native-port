@@ -96,7 +96,7 @@ Hosting · The lobby (the speaker icon by the name: a headset, voice chat)
 - The port opened by itself: while online the router (UPnP) is asked to forward Xbox Live's port to this PC; two PCs behind one router reach each other too.
 - Getting ready in the launcher: make and register a console, import the console and accounts from the Ninja Gaiden Black port or xemu, open the
   Xbox Live dashboard, choose DNS, check the network.
-- The title update Insignia asks for at the first sign-in is downloaded and installed by the game itself; the updated games run from then on.
+- The title update Insignia asks for at the first sign-in is downloaded and installed by the game itself; the updated games run from then on. The launcher's Install page also installs it from a folder another player exported, exports it, or uninstalls it to go back to the disc's programs.
 
 **Picture**
 

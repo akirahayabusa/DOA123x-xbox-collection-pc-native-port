@@ -2,7 +2,7 @@
 
 **下载：** [doa-pc-1.0.2-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.2-win32.zip)
 
-自动开端口（UPnP）的小修正。不联网时和 1.0.1 完全一样。
+启动器「安装」页可以安装、导出、卸载游戏更新；自动开端口（UPnP）的小修正。
 
 ## 这次更新对你有什么影响
 
@@ -10,6 +10,7 @@
 |---|---|
 | 不再占用这台电脑自己的端口转发 | 1.0.1 只要路由器上的转发指向这台电脑就当作是自己的，会删掉这台电脑上别的程序（比如 Windows 的 Xbox 网络服务 Teredo）开的 UDP 3074 转发，换成移植版的。现在只认移植版自己开的转发，别的程序开的都不动，改用下一个空端口 |
 | 日志更清楚 | 3074–3079 在路由器上全被占用时，日志里写明「没有转发」 |
+| 游戏更新挪到「安装」页 | 选 1、2 Ultimate 时，「安装」页多一张「游戏更新（可选）」卡片：从别的玩家导出的文件夹安装（先核对版本）、导出给别人、卸载回光盘原版。在游戏里登录 Insignia 时自动安装照旧。「联网」页原来的更新状态行移到这里 |
 
 **从 1.0.0 / 1.0.1 升级：** 解压到原来的文件夹覆盖即可，设置、存档、主机和账号都保留。
 
@@ -37,7 +38,7 @@
 
 **Download:** [doa-pc-1.0.2-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.2-win32.zip)
 
-A small fix to opening the port by itself (UPnP). Offline it is the same as 1.0.1.
+The launcher's Install page installs, exports and uninstalls the title update; a small fix to opening the port by itself (UPnP).
 
 ## What this update changes for you
 
@@ -45,6 +46,7 @@ A small fix to opening the port by itself (UPnP). Offline it is the same as 1.0.
 |---|---|
 | This PC's own port forwarding left alone | 1.0.1 took any forwarding to this PC for its own, so it deleted a UDP 3074 forwarding another program of this PC had made (such as Windows' Xbox networking, Teredo) and put its own there. Now only the port's own forwarding counts as its own; others are left as they are and the next free port is used |
 | A clearer log | when the router's 3074–3079 are all taken, the log says nothing was forwarded |
+| The title update on the Install page | with 1 or 2 Ultimate chosen, the Install page has a Title update (optional) card: install it from a folder another player exported (its build checked first), export it, or uninstall it to go back to the disc's programs. Signing in to Insignia in the game still installs it as before. The update line of the Online page moved here |
 
 **From 1.0.0 / 1.0.1:** unpack over the old folder; settings, saves, console and accounts stay.
 

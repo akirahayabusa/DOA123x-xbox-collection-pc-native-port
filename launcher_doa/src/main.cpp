@@ -112,6 +112,15 @@ struct App {
     std::wstring game_detail;
     install::Edition game_edition = install::Edition::None; // which game the check found
     install::Edition iso_edition = install::Edition::None; // the game on the chosen image
+    // Ultimate's title update (install.cpp update_state; read when the Install page shows it, again after each action):
+    // the folder to install from, what is installed (to uninstall), the last action's result
+    std::wstring tu_dir;
+    install::UpdateState tu_state = install::UpdateState::None;
+    std::vector<install::ContentItem> content;
+    bool tu_read = false;
+    std::wstring tu_result;
+    bool tu_bad = false;
+    std::wstring uninstall_id, uninstall_name, uninstall_size; // the one the confirmation asks about
     int help = 0; // the "?" panel open: 0 none, else its hit id
     int ask = 0;  // the confirmation open: 0 none, else kAsk*
     // the Saves page: what is on disk (read when the page is opened and after each action), the backup to restore, the
@@ -164,7 +173,7 @@ struct App {
     bool audio_read = false;
 };
 enum { kAskOverwrite = 1, kAskNonEmpty, kAskDelete, kAskReset, kAskUnsavedStart, kAskUnsavedClose, kAskRestore, kAskImport,
-       kAskNewConsole, kAskRebuildConsole, kAskNgImport };
+       kAskNewConsole, kAskRebuildConsole, kAskNgImport, kAskUninstall };
 App g;
 
 // Hit ids: 0..kPageCount-1 the navigation, then these
@@ -181,8 +190,11 @@ enum {
     kHitWebsite = 490, kHitClearCache = 495, kHitOpenSaves = 500, kHitBackupNow, kHitOpenBackups, kHitImport, kHitRestore = 510,
     kHitOnline = 520, kHitPickEeprom = 530, kHitPickHdd, kHitImportXemu, kHitNewConsole, kHitRegister, kHitDashboard, kHitRebuildConsole, kHitDnsMode = 540, kHitNetCheck = 545, kHitInsignia, kHitDnsAddr, kHitDnsFind, kHitHelpRegister, kHitNgImport, kHitVoice = 560, kHitVoiceMic = 562, kHitVoiceOut = 564, kHitUpnp = 566,
     kHitModule = 580, // + an index into kModules
+    kHitPickTu = 590, kHitInstallTu, kHitHelpTu, kHitExportTu, // Ultimate's title update (the Install page)
+    kHitUninstall = 2000, // its content to uninstall: the drop-down list (+ 1 + row)
 };
 static_assert(kHitWebsite + 4 <= kHitClearCache && kHitImport < kHitRestore, "button ids overlap");
+static_assert(kHitModule + 4 <= kHitPickTu && kHitPadMap + 16 * 16 + 16 < kHitUninstall, "button ids overlap");
 // The Start page's switches (as Ninja Gaiden's launcher has them): the card and the click share this table
 struct StartToggle {
     int base;
@@ -804,6 +816,9 @@ void switch_module(int m)
     g.saves_read = false;
     g.save_status.clear();
     g.restore_index = -1;
+    g.tu_read = false;
+    g.tu_dir.clear();
+    g.tu_result.clear();
     g.list_open = 0;
     g.help = 0;
 }
@@ -1357,12 +1372,68 @@ void ng_import(const std::wstring &dir)
     g.online_for.clear(); // look again: there is a console here now
 }
 
-// Dead or Alive Ultimate's title update on the hard disk (TDATA\54430006\$u, installed by the game's update.xbe when
-// Insignia asks for it at the first sign-in; the loader runs it instead of the disc's programs: build_profile.h kTitleUpdates)
-bool title_update_installed()
+// Ultimate's title update (TDATA\54430006\$u; the loader runs it instead of the disc's programs: build_profile.h
+// kTitleUpdates), installed from a folder, exported, uninstalled, as Ninja Gaiden's launcher does its Hurricane Packs
+void read_update()
 {
-    const std::wstring u = save_hdd() + L"\\Partition1\\TDATA\\54430006\\$u\\";
-    return exists(u + L"doa2.xbe") && exists(u + L"doa1.xbe");
+    g.tu_state = install::update_state(save_hdd());
+    g.content = install::installed_content(save_hdd());
+    g.tu_read = true;
+}
+
+void install_update_now()
+{
+    std::wstring err;
+    HCURSOR old = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+    bool ok = install::install_update(g.tu_dir, save_hdd(), &err);
+    SetCursor(old);
+    g.tu_read = false;
+    g.tu_result = ok ? std::wstring(S(Str::TuDone)) : std::wstring(S(Str::TuFailed)) + err;
+    g.tu_bad = !ok;
+}
+
+std::wstring content_size_text(uint64_t bytes)
+{
+    wchar_t b[32];
+    if (bytes >= (1ull << 20)) swprintf(b, 32, L"%.1f MB", bytes / 1048576.0);
+    else swprintf(b, 32, L"%u KB", (unsigned)((bytes + 1023) / 1024));
+    return b;
+}
+
+// dir: where to (asked when empty)
+void export_update_now(std::wstring dir = L"")
+{
+    std::wstring made, err;
+    if (dir.empty() && !pick(true, &dir)) return;
+    HCURSOR old = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+    bool ok = install::export_update(save_hdd(), dir, &made, &err);
+    SetCursor(old);
+    wchar_t b[1024];
+    swprintf(b, 1024, S(ok ? Str::TuExported : Str::TuExportFailed), ok ? made.c_str() : err.c_str());
+    g.tu_result = b;
+    g.tu_bad = !ok;
+}
+
+void uninstall_now()
+{
+    std::wstring err;
+    bool ok = install::remove_content(save_hdd(), g.uninstall_id, &err);
+    g.tu_read = false;
+    wchar_t b[1024];
+    swprintf(b, 1024, S(ok ? Str::UninstallDone : Str::UninstallFailed), ok ? g.uninstall_name.c_str() : err.c_str());
+    g.tu_result = b;
+    g.tu_bad = !ok;
+}
+
+// The uninstall list's row: asked first (kAskUninstall)
+void ask_uninstall(int row)
+{
+    if (row < 0 || row >= (int)g.content.size()) return;
+    const install::ContentItem &c = g.content[row];
+    g.uninstall_id = c.id;
+    g.uninstall_name = c.id == L"$u" ? std::wstring(S(Str::TuRow)) : c.name;
+    g.uninstall_size = content_size_text(c.bytes);
+    g.ask = kAskUninstall;
 }
 
 // --- resources --------------------------------------------------------------------------------------------------
@@ -1924,12 +1995,18 @@ struct Painter {
         if (g.ask == kAskNewConsole) title = Str::AskNewConsoleTitle, body = Str::AskNewConsole;
         if (g.ask == kAskRebuildConsole) title = Str::AskRebuildTitle, body = Str::AskRebuild;
         if (g.ask == kAskNgImport) title = Str::AskNgImportTitle, body = Str::AskNgImport;
+        if (g.ask == kAskUninstall) title = Str::AskUninstallTitle, body = Str::AskUninstall;
         std::wstring body_text = S(body);
+        if (g.ask == kAskUninstall) { // which one, and its size
+            wchar_t b[1024];
+            swprintf(b, 1024, S(body), g.uninstall_name.c_str(), g.uninstall_size.c_str());
+            body_text = b;
+        }
         const float pw = 560, ph = 300, px = (kW - pw) / 2, py = (kH - ph) / 2;
         D2D1_RECT_F p = {px, py, px + pw, py + ph};
         fill(p, 0x16141a, 0.98f, 6);
         stroke(p, kInk3, 1.0f, 6);
-        fill({p.left, p.top + 6, p.left + 3, p.bottom - 6}, g.ask == kAskDelete ? kBlood : kGold, 0.85f);
+        fill({p.left, p.top + 6, p.left + 3, p.bottom - 6}, g.ask == kAskDelete || g.ask == kAskUninstall ? kBlood : kGold, 0.85f);
         g_hits.push_back({0x7fff, p});
         text(S(title), {p.left + 34, p.top + 22, p.right - 30, p.top + 58}, 19, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD);
         fill({p.left + 34, p.top + 62, p.left + 64, p.top + 64}, kBlood);
@@ -1959,8 +2036,11 @@ struct Painter {
         bool image = g.help == kHitHelpImage, setting = g.help >= kHitHelpSet && g.help < kHitHelpSet + kSettingHelpCount;
         bool reg = g.help == kHitHelpRegister; // the registration steps: a larger panel
         bool big = reg || (setting && kSettingHelp[g.help - kHitHelpSet].label == Str::DnsCard); // so is DNS's
-        Str title = setting ? kSettingHelp[g.help - kHitHelpSet].label : image ? Str::FromImage : reg ? Str::RegisterTitle : Str::InstalledGame;
-        Str body_text = setting ? kSettingHelp[g.help - kHitHelpSet].help : image ? Str::HelpFromImage : reg ? Str::HelpRegister : Str::HelpInstalled;
+        const bool tu = g.help == kHitHelpTu; // Ultimate's title update
+        Str title = setting ? kSettingHelp[g.help - kHitHelpSet].label : image ? Str::FromImage : reg ? Str::RegisterTitle
+                  : tu ? Str::TuCard : Str::InstalledGame;
+        Str body_text = setting ? kSettingHelp[g.help - kHitHelpSet].help : image ? Str::HelpFromImage : reg ? Str::HelpRegister
+                      : tu ? Str::HelpTu : Str::HelpInstalled;
         const float pw = big ? 820.0f : 640.0f, ph = big ? 640.0f : 460.0f, px = (kW - pw) / 2, py = (kH - ph) / 2;
         D2D1_RECT_F p = {px, py, px + pw, py + ph};
         fill(p, 0x16141a, 0.98f, 6);
@@ -2075,8 +2155,37 @@ struct Painter {
                                                                                             : Str::GameCheckedXtreme))
                                : std::wstring(S(Str::GameWrong)) + g.game_detail,
              {c2.left + 26, y2 + 36, c2.right - 20, y2 + 64}, 12.5f, !have ? kAsh : g.game_ok ? kGold : kBlood);
+        float top = 526;
+        if (mod().edition == install::Edition::Ultimate) { // its title update (optional): from a folder, export, uninstall
+            if (!g.tu_read) read_update();
+            D2D1_RECT_F cu = {x, top, x + w, top + 142};
+            float yu = card(cu, S(Str::TuCard), kHitHelpTu);
+            text(S(Str::TuSource), {cu.left + 26, yu, cu.left + 110, yu + 36}, 13.5f, kAsh);
+            text(g.tu_dir.empty() ? S(Str::NotChosen) : g.tu_dir, {cu.left + 112, yu, cu.right - 150, yu + 36}, 13.5f,
+                 g.tu_dir.empty() ? kAsh : kBone, g.tu_dir.empty() ? 0.7f : 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
+                 DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+            button(kHitPickTu, {cu.right - 136, yu + 3, cu.right - 20, yu + 33}, S(Str::ChooseFolder), false, !busy);
+            yu += 44;
+            button(kHitInstallTu, {cu.left + 26, yu, cu.left + 176, yu + 36}, S(Str::TuInstall), true, !busy && !g.tu_dir.empty());
+            button(kHitExportTu, {cu.left + 184, yu, cu.left + 284, yu + 36}, S(Str::TuExport), false, !busy && !g.content.empty());
+            const bool known = g.tu_state == install::UpdateState::Known, other = g.tu_state == install::UpdateState::Other;
+            std::wstring st = !g.tu_result.empty() ? g.tu_result : S(known ? Str::TuHave : other ? Str::TuOther : Str::TuNone);
+            text(st, {cu.left + 296, yu, cu.right - 206, yu + 36}, 13,
+                 (g.tu_result.empty() ? other : g.tu_bad) ? kBlood : known ? kGold : kAsh, 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
+                 nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+            // what is installed, to uninstall one (a confirmation first)
+            std::vector<ListRow> rows;
+            for (const install::ContentItem &it : g.content)
+                rows.push_back({it.id == L"$u" ? std::wstring(S(Str::TuRow)) : it.name, L"", content_size_text(it.bytes)});
+            if (rows.empty()) rows.push_back({S(Str::UninstallNone), L"", L"", 0, true});
+            wchar_t count[32];
+            swprintf(count, 32, S(Str::UninstallCount), (int)g.content.size());
+            drop_list(kHitUninstall, cu.right - 196, yu + 2, {176, 320, 0, 0},
+                      {S(Str::UninstallBox), L"", g.content.empty() ? L"" : count}, rows, -1, L"");
+            top = cu.bottom + 16;
+        }
         // what is installed, all four at a glance
-        D2D1_RECT_F c3 = {x, 526, x + w, 526 + 50 + 2 * 34 + 8};
+        D2D1_RECT_F c3 = {x, top, x + w, top + 50 + 2 * 34 + 8};
         float y3 = card(c3, S(Str::AllGames));
         for (int i = 0; i < kModuleCount; i++) {
             const Module &m = kModules[i];
@@ -2869,16 +2978,12 @@ struct Painter {
         }
 
         // how to sign in
-        D2D1_RECT_F c3 = {c.left, c2.bottom + 12, c.right, c2.bottom + 12 + 50 + 48 + 48};
+        // (the title update the sign-in asks for: the Install page's card)
+        D2D1_RECT_F c3 = {c.left, c2.bottom + 12, c.right, c2.bottom + 12 + 50 + 48};
         y = card(c3, S(Str::LoginCard));
         text(S(Str::LoginHow), {lx, y - 6, right - 300, y + 42}, 12.5f, kBone, 0.9f);
         button(kHitHelpRegister, {right - 280, y + 2, right - 152, y + 32}, S(Str::RegisterSteps), false);
         button(kHitInsignia, {right - 140, y + 2, right, y + 32}, S(Str::InsigniaSite), false);
-        y += 48;
-        label(Str::TuRow);
-        bool tu = title_update_installed();
-        text(S(tu ? Str::TuInstalled : Str::TuMissing), {cx, y - 5, right, y + 35}, 12.5f, tu ? kGold : kAsh, 1.0f,
-             DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
     }
 
     void about_page()
@@ -3429,6 +3534,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 port_ini_set("msaa", row >= 2 ? std::to_string(kMsaaLevels[row - 2]) : std::string("0"));
             }
             if (g.list_open == kHitSysLang && row >= 0 && row < 2) port_ini_set("language", std::to_string(row + 1));
+            if (g.list_open == kHitUninstall) ask_uninstall(row); // asked first
             if ((g.list_open == kHitVoiceMic || g.list_open == kHitVoiceOut) && row >= 0) { // 0: Windows' default
                 const bool mic = g.list_open == kHitVoiceMic;
                 const std::vector<App::AudioDev> &devs = mic ? g.mics : g.speakers;
@@ -3463,6 +3569,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 else if (ask == kAskReset) reset_page(g.page);
                 else if (ask == kAskNewConsole) new_console();
                 else if (ask == kAskRebuildConsole) rebuild_console();
+                else if (ask == kAskUninstall) uninstall_now();
                 else if (ask == kAskNgImport) {
                     std::wstring dir;
                     if (pick(true, &dir)) ng_import(dir);
@@ -3472,12 +3579,13 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         }
-        if (id == kHitHelpImage || id == kHitHelpInstalled || (id >= kHitHelpSet && id < kHitHelpSet + kSettingHelpCount)) g.help = id;
+        if (id == kHitHelpImage || id == kHitHelpInstalled || id == kHitHelpTu || (id >= kHitHelpSet && id < kHitHelpSet + kSettingHelpCount)) g.help = id;
         else if (id >= kHitModule && id < kHitModule + kModuleCount) switch_module(id - kHitModule);
         else if (id >= 0 && id < kPageCount) {
             if (g.page != (Page)id) g.page_scroll = g.scroll_target = 0; // another page opens at its top
             g.page = (Page)id;
             if (g.page == kSaves) g.saves_read = false; // read the disk again when the page is opened
+            if (g.page == kInstall) g.tu_read = false;  // (the game may have installed its update)
             if (g.page == kOnline) g.audio_read = false;   // and the microphones and speakers
         }
         else if (id == kHitLangZh) set_lang(Lang::Zh);
@@ -3529,6 +3637,12 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         else if (id == kHitCancel) g.prog.cancel = true;
         else if (id == kHitDeleteIso && g.offer_delete) g.ask = kAskDelete;
         else if (id == kHitPickGame) choose_existing();
+        else if (id == kHitPickTu) {
+            std::wstring d;
+            if (!installing() && pick(true, &d)) g.tu_dir = d, g.tu_result.clear();
+        }
+        else if (id == kHitInstallTu && !g.tu_dir.empty() && !installing()) install_update_now();
+        else if (id == kHitExportTu && !g.content.empty() && !installing()) export_update_now();
         else if (id == kHitDefaultPath && !installing()) set_game_folder(default_game_folder());
         else if (id == kHitResetPage) g.ask = kAskReset;
         else if (id >= kHitPresent && id < kHitPresent + 2) port_ini_set("low_latency_present", id == kHitPresent ? "1" : "0");
@@ -3591,7 +3705,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         else if (id == kHitInsignia) ShellExecuteW(h, L"open", L"https://insignia.live/", nullptr, nullptr, SW_SHOWNORMAL);
         else if (id == kHitGpu || id == kHitResList || id == kHitMode || id == kHitAspect || id == kHitWin || id == kHitAniso || id == kHitAa || id == kHitSysLang || id == kHitShadow ||
-                 id == kHitVoiceMic || id == kHitVoiceOut) {
+                 id == kHitVoiceMic || id == kHitVoiceOut || id == kHitUninstall) {
             g.list_open = id;
             g.list_scroll = g.list_scroll_max = 0;
         }
@@ -3745,8 +3859,27 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
             }
             return g.save_status_bad ? 1 : 0;
         }
+        // tests: the title update installed from a folder, exported into one, or uninstalled; the result and what is installed
+        // then go into update_test.txt
+        if (!wcscmp(argv[i], L"--update") && i + 1 < argc) {
+            const std::wstring what = argv[i + 1], dir = i + 2 < argc ? argv[i + 2] : L"";
+            if (what == L"install") g.tu_dir = dir, install_update_now();
+            else if (what == L"export") export_update_now(dir);
+            else if (what == L"uninstall") g.uninstall_id = L"$u", g.uninstall_name = S(Str::TuRow), uninstall_now();
+            read_update();
+            FILE *f = _wfopen((g.dir + L"\\update_test.txt").c_str(), L"w, ccs=UTF-8");
+            if (f) {
+                fwprintf(f, L"%ls: state %d; %ls\n", what.c_str(), (int)g.tu_state, g.tu_result.c_str());
+                for (const install::ContentItem &c : g.content) fwprintf(f, L"  %ls %ls %llu\n", c.id.c_str(), c.name.c_str(), c.bytes);
+                fclose(f);
+            }
+            return g.tu_bad ? 1 : 0;
+        }
         if (!wcscmp(argv[i], L"--iso") && i + 1 < argc) take_image(argv[i + 1]); // with --snap: this image chosen on the install page
-        if (!wcscmp(argv[i], L"--show-ask") && i + 1 < argc) g.ask = _wtoi(argv[i + 1]); // with --snap: a confirmation (4 reset)
+        if (!wcscmp(argv[i], L"--show-ask") && i + 1 < argc) { // with --snap: a confirmation (4 reset; 12 uninstall, the first item)
+            g.ask = _wtoi(argv[i + 1]);
+            if (g.ask == kAskUninstall) read_update(), ask_uninstall(0);
+        }
         if (!wcscmp(argv[i], L"--virtual-pads") && i + 1 < argc) g.virtual_pads = _wtoi(argv[i + 1]); // tests: pads SDL makes up
         if (!wcscmp(argv[i], L"--tab") && i + 1 < argc) g.ctl_tab = _wtoi(argv[i + 1]); // with --snap: the Controls page's tab
         if (!wcscmp(argv[i], L"--show-list") && i + 1 < argc) { // with --snap: a drop-down list open (gpu | res | mode | aspect | window | padmapN)
@@ -3761,12 +3894,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
                             : !wcscmp(v, L"language") ? kHitSysLang
                             : !wcscmp(v, L"voicemic") ? kHitVoiceMic
                             : !wcscmp(v, L"voiceout") ? kHitVoiceOut
+                            : !wcscmp(v, L"uninstall") ? kHitUninstall
                             : !wcscmp(v, L"padmap") ? kHitPadMap
                                                     : kHitResList;
         }
         if (!wcscmp(argv[i], L"--show-help") && i + 1 < argc) // with --snap: open a "?" panel (image | installed | 0.. a setting's)
             g.help = !wcscmp(argv[i + 1], L"image")       ? kHitHelpImage
                      : !wcscmp(argv[i + 1], L"installed") ? kHitHelpInstalled
+                     : !wcscmp(argv[i + 1], L"update")    ? kHitHelpTu
                                                           : kHitHelpSet + _wtoi(argv[i + 1]);
         if (!wcscmp(argv[i], L"--game") && i + 1 < argc) { // with --snap: this game folder
             g.game = std::wstring(argv[i + 1]) + L"\\" + mod().xbe;

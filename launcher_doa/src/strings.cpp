@@ -789,10 +789,45 @@ const Pair kText[(int)Str::Count] = {
      L"In the game: MODE SELECT \u2192 DOA ONLINE \u2192 your gamertag. Only 1 and 2 Ultimate play online; Dead or Alive 3 and Xtreme never did."},
     {L"游戏更新",
      L"Title update"},
-    {L"\u2713 已安装（Insignia 要求的更新版，1、2 Ultimate）",
-     L"\u2713 Installed (the update Insignia asks for, 1 and 2 Ultimate)"},
-    {L"还没有：第一次登录时游戏会提示更新，按 A 自动安装",
-     L"Not yet: the game asks for it at the first sign-in; press A to install it"},
+    {L"游戏更新（可选）", L"Title update (optional)"},
+    {L"更新包", L"Update"},
+    {L"安装更新", L"Install"},
+    {L"导出", L"Export"},
+    {L"未安装：运行光盘原版", L"Not installed: the disc’s programs run"},
+    {L"已安装：1、2 Ultimate 更新版", L"Installed: 1 and 2 Ultimate’s update"},
+    {L"硬盘上的更新不是已知版本，不会运行", L"The update on the disk is another build: it does not run"},
+    {L"更新已安装。开始游戏时会自动运行更新版。", L"Installed. The game now starts with the update."},
+    {L"安装失败：", L"Could not install: "},
+    {L"已导出到 %s，别的玩家在「更新包」选这个文件夹即可安装", L"Exported to %s: another player chooses that folder as the update and installs"},
+    {L"导出失败：%s", L"Could not export: %s"},
+    {L"《死或生 Ultimate》的游戏更新：1、2 Ultimate 各一个更新版程序，是 Insignia 联网要求的版本。\n\n"
+     L"装了：开始游戏时自动运行更新版，单机也一样。没装：运行光盘原版，可以正常单机游玩；登录 Insignia 时游戏会要求先更新。\n\n"
+     L"安装有两种方式：\n"
+     L"· 在游戏里登录 Insignia，游戏提示更新时按 A，自动下载安装（和真机一样）。\n"
+     L"· 在这里安装：点「选择…」，选别的玩家用「导出」做出的「Dead or Alive Ultimate Update」文件夹"
+     L"（也可以选另一个 Xbox 硬盘里的 TDATA\\54430006 或其中的 $u），再点「安装更新」。安装前会核对两个程序的 SHA-256，不是这个版本不会装。\n\n"
+     L"更新装在存档所在的 Xbox 硬盘（TDATA\\54430006\\$u），两张光盘共用。\n\n"
+     L"「导出」：把装好的更新复制到一个文件夹，给别的玩家安装。\n"
+     L"「卸载内容」：删掉更新，之后运行光盘原版；随时可以再装回来。",
+     L"Dead or Alive Ultimate’s title update: an updated program for each of 1 and 2 Ultimate, the build Insignia asks for.\n\n"
+     L"Installed: the game starts with the update, offline too. Not installed: the disc’s programs run, fine for playing on your own; "
+     L"signing in to Insignia then asks for the update first.\n\n"
+     L"Two ways to install it:\n"
+     L"· In the game: sign in to Insignia and press A when it asks for the update; it downloads and installs, as on the console.\n"
+     L"· Here: press “Choose…” and choose the “Dead or Alive Ultimate Update” folder another player made with Export "
+     L"(or TDATA\\54430006 of another Xbox hard disk, or the $u in it), then press Install. Both programs’ SHA-256 are checked first; "
+     L"another build is not installed.\n\n"
+     L"The update goes onto the Xbox hard disk with the saves (TDATA\\54430006\\$u), for both discs.\n\n"
+     L"Export: the installed update copied into a folder, for another player to install.\n"
+     L"Uninstall: the update deleted; the disc’s programs run again. It can be installed again at any time."},
+    {L"卸载内容", L"Uninstall"},
+    {L"%d 项", L"%d"},
+    {L"没有已安装的内容", L"Nothing installed"},
+    {L"卸载这项内容？", L"Uninstall this content?"},
+    {L"从游戏硬盘上删除「%s」（%s）。\n\n之后开始游戏会运行光盘原版。更新随时可以用上面的「安装更新」装回来，或在游戏里登录 Insignia 时按提示重新下载（联网对战需要更新版）。",
+     L"Deletes “%s” (%s) from the game’s hard disk.\n\nThe game then starts with the disc’s programs. The update comes back with Install above at any time, or downloads again when the game signs in to Insignia (online play needs it)."},
+    {L"已卸载：%s", L"Uninstalled: %s"},
+    {L"卸载失败：%s", L"Could not uninstall: %s"},
     {L"三种方式，选一种。\n\n\u25A0 方式一：在《忍者龙剑传 黑之章》移植版里联网玩过\n点「从黑之章导入」，选黑之章的文件夹。主机、账号和仪表盘都会复制过来，不用再注册。之后不要同时在两边联网。\n\n\u25A0 方式二：已经在 xemu 里注册过 Insignia\n1. 关掉 xemu。\n2. 在「xemu EEPROM」「xemu 硬盘镜像」两行选 xemu 用的文件（如 eeprom.bin、xbox_hdd.qcow2，位置在 xemu 设置的「系统」页）。建议先备份这两个文件。\n3. 点「从 xemu 导入」。「本机账号」一行显示你的玩家代号就完成了。\n\n\u25A0 方式三：直接在移植版里注册\n要准备两样东西：Insignia 的注册程序 Insignia-Setup.iso（Insignia 官网免费下载）；以及微软的 Xbox 仪表盘（升级到 Insignia 要求的 5960 版），移植版从中取出 Xbox Live 仪表盘，它是微软的文件，移植版不能附带。仪表盘可以来自：装过官方仪表盘的 xemu 硬盘镜像（xbox_hdd.qcow2，不必注册过）；自己 Xbox 的硬盘镜像；或用 FTP 从改机 Xbox 拷出的整个 C 盘（选其中的 xboxdash.xbe）。xemu 官网的现成硬盘镜像没有微软仪表盘，不能用。\n1. 点「新建主机」：生成一台新的 Xbox 主机，保存在存档目录里。\n2. 点「注册主机」，第一次会让你选 Insignia-Setup.iso。注册程序打开后约 18 秒才能操作；选「Register Xbox」，看到 \u201cYour Xbox was successfully registered\u201d 后选「Quit Setup Assistant」退出。\n3. 点「Xbox Live 仪表盘」，第一次会让你选上面说的硬盘镜像（或拷出的 C 盘里的 xboxdash.xbe）。进入后选「NETWORK SETUP」做一次连接测试，主机账户在这一步建立。开着代理（Clash 等）的 TUN 时这一步会失败：DNS 改用「本地 InsigniaDNS.exe」或关掉 TUN。\n4. 在 insignia.live 首页填邮箱申请订阅码，订阅码会发到邮箱。\n5. 在仪表盘选「NEW ACCOUNT」：选国家、取玩家代号、填订阅码。服务免费；到信用卡一步按官网说明填测试卡号和假资料，不要填真卡；账单邮箱要和申请订阅码时一样。最后设一个通行码。已有的玩家代号用「ACCOUNT MANAGEMENT」找回到这台主机。\n6. 退出仪表盘（BACK 退到底，或直接关窗口）。「本机账号」一行显示你的玩家代号就完成了。\n\n第一次在游戏里登录时，Insignia 会要求先装游戏更新：按 A，游戏自己下载安装，装好后回到游戏。\n\n三种方式都不用改仪表盘里的 DNS：移植版会把查询转给下面「DNS」卡片选的服务器。具体操作以 Insignia 官网和它的 Discord 为准。",
      L"Three ways; pick one.\n\n\u25A0 1. Played online in the Ninja Gaiden Black port\nPress From Black and choose that port\u2019s folder. The console, its accounts and the dashboard come over; nothing to register. Afterwards do not play online in both at the same time.\n\n\u25A0 2. Registered with Insignia in xemu already\n1. Close xemu.\n2. Choose xemu\u2019s files in the xemu EEPROM and xemu hard disk rows (e.g. eeprom.bin and xbox_hdd.qcow2; xemu\u2019s System settings show where they are). Back them up first.\n3. Press Import. The Accounts row then shows your gamertag.\n\n\u25A0 3. In the port\nYou need Insignia\u2019s Setup Assistant, Insignia-Setup.iso (free on Insignia\u2019s website), and Microsoft\u2019s Xbox dashboard (updated to 5960, as Insignia asks): the port takes the Xbox Live dashboard from it, as it is Microsoft\u2019s and cannot come with the port. It can come from an xemu hard disk image with the official dashboard (xbox_hdd.qcow2, registered or not), an image of your own Xbox\u2019s disk, or a copy of a modded Xbox\u2019s whole C: taken by FTP (choose its xboxdash.xbe). The ready-made image on xemu\u2019s website has no Microsoft dashboard and does not work.\n1. Press New console: the port makes a new Xbox console in the save folder.\n2. Press Register; the first time it asks for Insignia-Setup.iso. The Setup Assistant takes about 18 seconds before it answers the pad; choose Register Xbox, and after \u201cYour Xbox was successfully registered\u201d choose Quit Setup Assistant.\n3. Press Xbox Live; the first time it asks for the hard disk image above (or the xboxdash.xbe in a copy of C:). In the dashboard choose NETWORK SETUP and run the connection test: it makes the console\u2019s machine account. With a proxy\u2019s (Clash etc.) TUN on this step fails: use \u201cLocal InsigniaDNS.exe\u201d or turn TUN off.\n4. Enter your email on insignia.live to get a subscription code; it is emailed to you.\n5. In the dashboard choose NEW ACCOUNT: country, gamertag, the code. The service is free: at the card step use the test card and made-up details as the site says, never a real card; the billing email must be the one you got the code with. Last, set a pass code. A gamertag you already have is recovered onto this console with ACCOUNT MANAGEMENT.\n6. Leave the dashboard (BACK all the way, or close its window). The Accounts row then shows your gamertag.\n\nThe first time you sign in in the game, Insignia asks for the title update: press A, the game downloads and installs it and comes back.\n\nNo way needs the dashboard\u2019s DNS setting changed: the port sends every lookup to the server chosen in the DNS card below. For the details, Insignia\u2019s site and Discord have the last word."},
 };
