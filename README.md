@@ -14,7 +14,7 @@
 程序读取你自己的游戏，把原版 x86 代码直接放在 PC 上运行；Xbox 的内核、Direct3D 8、DirectSound 和手柄部分在 PC 上重新实现。
 不是模拟器，也不在磁盘上修改游戏文件。
 
-**需要自备游戏。** 只支持美版原版光盘镜像（见「支持的版本」），日版、欧版和改过的镜像都不能用。这里不含任何游戏程序和数据，也不含 Microsoft XDK 的代码。
+**需要自备游戏。** 目前只支持美版零售原版光盘镜像（见「支持的版本」），日版、欧版和改过的镜像都不能用。这里不含任何游戏程序和数据，也不含 Microsoft XDK 的代码。
 
 ## 截图
 
@@ -73,9 +73,9 @@
 
 ## 使用
 
-1. 下载 **[doa-pc-0.1.0-t1-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-0.1.0-t1-win32.zip)**（5 MB），解压到一个能写入的文件夹（不要放在 `Program Files`）。
+1. 下载 **[doa-pc-0.1.0-t2-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-0.1.0-t2-win32.zip)**（5 MB），解压到一个能写入的文件夹（不要放在 `Program Files`）。
 2. 运行 `Dead or Alive PC Launcher.exe`，左上角选游戏。
-3. 在「安装」页选你自己的光盘镜像（`.iso`）。终极版有两张光盘，装任意一张，DOA1U 和 DOA2U 就都能玩。
+3. 在「安装」页选你自己的美版零售原版光盘镜像（`.iso`）。终极版有两张光盘，装任意一张，DOA1U 和 DOA2U 就都能玩。
 4. 按「开始游戏」。`Alt+Enter` 切换窗口和全屏。
 
 系统要求：64 位 Windows 10 / 11，支持 Direct3D 9 的显卡和较新的驱动。每张光盘约需 4 GB 空间。
@@ -101,7 +101,7 @@
 
 ## 支持的版本
 
-**目前只支持美版原版光盘镜像。** 程序按 `default.xbe` 的 SHA-256 识别，下表以外的版本（日版、欧版、改过的镜像）不运行。
+**目前只支持美版零售原版光盘镜像。** 程序按 `default.xbe` 的 SHA-256 识别，下表以外的版本（日版、欧版、改过的镜像）不运行。
 
 | 光盘 | `default.xbe` 的 SHA-256 |
 |---|---|

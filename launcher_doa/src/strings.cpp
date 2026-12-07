@@ -46,13 +46,13 @@ const Pair kText[(int)Str::Count] = {
     {L"不是支持的版本：", L"Not the supported build: "},
     {L"不是 Xbox 光盘镜像", L"Not an Xbox disc image"},
     {L"Xbox 光盘镜像 (*.iso)", L"Xbox disc image (*.iso)"},
-    {L"选择你自己的《死或生》光盘镜像（.iso），美版：终极版（两张光盘任选一张，1 和 2 都在里面）、3、沙滩排球。extract-xiso 做的精简镜像和完整的 redump 镜像都可以。启动器会认出是哪一作，"
+    {L"选择你自己的《死或生》光盘镜像（.iso）。目前只支持美版零售原版：终极版（两张光盘任选一张，1 和 2 都在里面）、3、沙滩排球。extract-xiso 做的精简镜像和完整的 redump 镜像都可以。启动器会认出是哪一作，"
      L"自动切换过去。\n"
      L"\n"
      L"安装会把镜像里的全部文件（每张盘约 4 GB）写到下方「游戏安装路径」的文件夹，写完后核对游戏程序的 SHA-256，确认是支持的版本。\n"
      L"\n"
      L"安装中可以随时取消；已经写出的文件会留在文件夹里，再次安装时会被覆盖。核对通过后，可以把镜像移到回收站来节省空间。",
-     L"Choose your own Dead or Alive disc image (.iso), the US release: Ultimate (either disc; both hold 1 and "
+     L"Choose your own Dead or Alive disc image (.iso). Only the original US retail discs for now: Ultimate (either disc; both hold 1 and "
      L"2), 3, or Xtreme Beach Volleyball. Both a trimmed extract-xiso image and a full redump image work. The "
      L"launcher recognises the game and changes to it.\n"
      L"\n"
@@ -199,10 +199,10 @@ const Pair kText[(int)Str::Count] = {
      L"The saves are in the standard Xbox format; a copy of the whole savedata folder is a full backup. The "
      L"location is launcher.ini’s hdd, by default the savedata folder beside the launcher."},
     {L"死或生 · PC 原生移植", L"Dead or Alive · native PC port"},
-    {L"《死或生 1 终极版》《死或生 2 终极版》《死或生 3》《死或生 沙滩排球》（均为初代 Xbox）的非官方 Windows 原生移植，在左上角切换。支持美版光盘镜像；终极版的两张光盘任选一张，两作都能玩。"
+    {L"《死或生 1 终极版》《死或生 2 终极版》《死或生 3》《死或生 沙滩排球》（均为初代 Xbox）的非官方 Windows 原生移植，在左上角切换。目前只支持美版零售原版光盘镜像；终极版的两张光盘任选一张，两作都能玩。"
      L"联网对战还不支持。需要你自己合法取得的游戏镜像。",
      L"An unofficial native Windows port of Dead or Alive 1 Ultimate, 2 Ultimate, 3 and Xtreme Beach Volleyball "
-     L"for the original Xbox; switch at the top left. The US disc images are supported; either disc of Ultimate "
+     L"for the original Xbox; switch at the top left. Only the original US retail disc images for now; either disc of Ultimate "
      L"has both games. Online play is not supported yet. Your own legally obtained game image is required."},
     {L"版本", L"Version"},
     {L"%ls（测试版）", L"%ls (test version)"},
@@ -513,7 +513,8 @@ const Pair kText[(int)Str::Count] = {
     {L"PC 原生移植 · 沙滩排球与岛上假期", L"Native PC port · beach volleyball and a holiday on the island"},
     {L"这是另一作的镜像：已切换到那一作，装到它自己的文件夹。",
      L"This image is another game's: the launcher changed to that game, to install it into its own folder."},
-    {L"是 Xbox 镜像，但不是支持的《死或生》版本", L"An Xbox image, but not a supported Dead or Alive"},
+    {L"是 Xbox 镜像，但不是支持的版本：目前只支持美版零售原版光盘（日版、欧版、改过的镜像都不行）",
+     L"An Xbox image, but not a supported one: only the original US retail discs for now (not Japanese, European or modified images)"},
     {L"已核对：死或生 终极版（1 与 2 都能玩）", L"Checked: Dead or Alive Ultimate (both 1 and 2)"},
     {L"已核对：死或生 3（美版）", L"Checked: Dead or Alive 3 (US)"},
     {L"已核对：死或生 沙滩排球（美版）", L"Checked: Dead or Alive Xtreme Beach Volleyball (US)"},

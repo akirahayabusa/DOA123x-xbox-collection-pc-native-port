@@ -14,7 +14,7 @@ An unofficial native Windows port of the four Dead or Alive games for the origin
 The program reads your own copy of the game and runs its original x86 code directly on the PC; the Xbox kernel, Direct3D 8, DirectSound and
 controllers are implemented anew. It is not an emulator, and it changes no game file on disk.
 
-**You need your own copy of the games.** Only the original US disc images are supported (see "Supported versions"); Japanese, European and modified images do not run. There is no game program or data here, and no code from the Microsoft XDK.
+**You need your own copy of the games.** Only the original US retail disc images are supported for now (see "Supported versions"); Japanese, European and modified images do not run. There is no game program or data here, and no code from the Microsoft XDK.
 
 ## Screenshots
 
@@ -74,10 +74,10 @@ This is everything the full release will have. What is marked "in development" i
 
 ## How to use
 
-1. Download **[doa-pc-0.1.0-t1-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-0.1.0-t1-win32.zip)** (5 MB) and unpack it to a folder that can be written
+1. Download **[doa-pc-0.1.0-t2-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-0.1.0-t2-win32.zip)** (5 MB) and unpack it to a folder that can be written
    to (not `Program Files`).
 2. Run `Dead or Alive PC Launcher.exe` and choose the game at the top left.
-3. On the Install page choose your own disc image (`.iso`). Ultimate has two discs; with either one installed both DOA1U and DOA2U can be played.
+3. On the Install page choose your own original US retail disc image (`.iso`). Ultimate has two discs; with either one installed both DOA1U and DOA2U can be played.
 4. Press Play. `Alt+Enter` switches between window and fullscreen.
 
 Requirements: 64-bit Windows 10 / 11, a graphics card with Direct3D 9 and a recent driver. Each disc takes about 4 GB.
@@ -103,7 +103,7 @@ Ordinary keyboards miss keys when many are held at once; for two players, at lea
 
 ## Supported versions
 
-**Only the original US disc images are supported for now.** The program knows a game by the SHA-256 of its `default.xbe`; versions not in the table (Japanese, European, modified images) do not run.
+**Only the original US retail disc images are supported for now.** The program knows a game by the SHA-256 of its `default.xbe`; versions not in the table (Japanese, European, modified images) do not run.
 
 | Disc | SHA-256 of `default.xbe` |
 |---|---|
