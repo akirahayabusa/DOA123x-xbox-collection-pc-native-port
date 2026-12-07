@@ -142,6 +142,8 @@ struct Config {
     // reach each other; online_lan_ip names it when that choice is wrong (net/vnet.cpp choose_guest_address)
     std::wstring online_lan_ip;
     bool voice = true; // the Xbox Communicator from the PC's microphone and speakers (input/voice.cpp)
+    // its microphone and speakers: Windows endpoint IDs (the launcher's lists); empty or gone: Windows' default communications ones
+    std::wstring voice_microphone, voice_speaker;
     std::wstring online_check; // --online-check FILE: check the online files, write the result there and exit (the launcher)
     std::wstring online_import; // --online-import FILE: import from xemu's files into the hard disk folder, report there, exit
     std::wstring online_new_console; // --online-new-console FILE: a console of the port's own, report there, exit

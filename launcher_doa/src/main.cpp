@@ -23,6 +23,8 @@
 #include <dxgi1_6.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <mmdeviceapi.h>
+#include <functiondiscoverykeys_devpkey.h>
 #include <shobjidl.h>
 #include <wincodec.h>
 
@@ -153,6 +155,13 @@ struct App {
     bool dns_edit = false;
     std::wstring dns_text, dns_note;
     bool dns_note_bad = false;
+    // voice chat's microphones and speakers (Windows' active endpoints: ID and name), read when the Online page opens
+    struct AudioDev {
+        std::string id;
+        std::wstring name;
+    };
+    std::vector<AudioDev> mics, speakers;
+    bool audio_read = false;
 };
 enum { kAskOverwrite = 1, kAskNonEmpty, kAskDelete, kAskReset, kAskUnsavedStart, kAskUnsavedClose, kAskRestore, kAskImport,
        kAskNewConsole, kAskRebuildConsole, kAskNgImport };
@@ -170,7 +179,7 @@ enum {
     kHitCpuMode = 380, kHitPresent = 384, kHitExcl60 = 386, kHitFixedClock = 390,
     kHitCtlTab = 600, kHitPadPorts = 610, kHitPadSwap = 612, kHitKey = 620, kHitPadMap = 700, // + input * 2 + slot; + button * 16 (+ 1 + row: its list)
     kHitWebsite = 490, kHitClearCache = 495, kHitOpenSaves = 500, kHitBackupNow, kHitOpenBackups, kHitImport, kHitRestore = 510,
-    kHitOnline = 520, kHitPickEeprom = 530, kHitPickHdd, kHitImportXemu, kHitNewConsole, kHitRegister, kHitDashboard, kHitRebuildConsole, kHitDnsMode = 540, kHitNetCheck = 545, kHitInsignia, kHitDnsAddr, kHitDnsFind, kHitHelpRegister, kHitNgImport, kHitVoice = 560,
+    kHitOnline = 520, kHitPickEeprom = 530, kHitPickHdd, kHitImportXemu, kHitNewConsole, kHitRegister, kHitDashboard, kHitRebuildConsole, kHitDnsMode = 540, kHitNetCheck = 545, kHitInsignia, kHitDnsAddr, kHitDnsFind, kHitHelpRegister, kHitNgImport, kHitVoice = 560, kHitVoiceMic = 562, kHitVoiceOut = 564,
     kHitModule = 580, // + an index into kModules
 };
 static_assert(kHitWebsite + 4 <= kHitClearCache && kHitImport < kHitRestore, "button ids overlap");
@@ -1275,6 +1284,40 @@ bool dns_ask(const std::string &server, bool pc, std::wstring *out)
         *out = result;
         return bad;
     }
+}
+
+// Windows' active microphones and speakers for voice chat's lists: endpoint ID (what hayabusa.ini keeps, the game program
+// opens it, input/voice.cpp) and the name Windows shows
+void read_audio_devices()
+{
+    g.audio_read = true;
+    g.mics.clear();
+    g.speakers.clear();
+    IMMDeviceEnumerator *e = nullptr;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&e)))) return;
+    for (EDataFlow flow : {eCapture, eRender}) {
+        IMMDeviceCollection *c = nullptr;
+        UINT n = 0;
+        if (FAILED(e->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &c))) continue;
+        c->GetCount(&n);
+        for (UINT i = 0; i < n; i++) {
+            IMMDevice *d = nullptr;
+            if (FAILED(c->Item(i, &d))) continue;
+            LPWSTR id = nullptr;
+            IPropertyStore *ps = nullptr;
+            PROPVARIANT name;
+            PropVariantInit(&name);
+            if (SUCCEEDED(d->GetId(&id)) && SUCCEEDED(d->OpenPropertyStore(STGM_READ, &ps)) &&
+                SUCCEEDED(ps->GetValue(PKEY_Device_FriendlyName, &name)) && name.vt == VT_LPWSTR)
+                (flow == eCapture ? g.mics : g.speakers).push_back({to_utf8(id), name.pwszVal});
+            PropVariantClear(&name);
+            if (ps) ps->Release();
+            if (id) CoTaskMemFree(id);
+            d->Release();
+        }
+        c->Release();
+    }
+    e->Release();
 }
 
 // "From Black": the Ninja Gaiden Black port's console (its save folder's online_eeprom.bin, online_accounts.bin and the
@@ -2640,7 +2683,7 @@ struct Painter {
         auto it_acc = g.online.find("local_account");
         size_t n_acc = it_acc == g.online.end() ? 0 : it_acc->second.size();
         bool local_ok = online_value("local") == "ok";
-        float y = settings_page(Str::NavOnline, Str::OnlineCard, 3 + (local_ok ? (int)std::max<size_t>(n_acc, 1) : 0), &c);
+        float y = settings_page(Str::NavOnline, Str::OnlineCard, 5 + (local_ok ? (int)std::max<size_t>(n_acc, 1) : 0), &c);
         const float lx = c.left + 26, cx = c.left + 210, right = c.right - 26, bw = 120;
         auto label = [&](Str s) { text(S(s), {lx, y, cx - 10, y + 30}, 13.5f, kAsh); };
         auto path_row = [&](Str s, const char *key, int hit) {
@@ -2660,6 +2703,23 @@ struct Painter {
         segmented(kHitVoice, cx, y, {S(Str::On), S(Str::Off)}, port_ini("voice") == "0" ? 1 : 0, 72);
         text(S(Str::VoiceNote), {cx + 2 * 78 + 10, y - 4, right, y + 34}, 12, kAsh, 0.8f);
         y += 40;
+        // which microphone and speakers (hayabusa.ini voice_microphone / voice_speaker; none chosen: Windows' default
+        // communications devices). A chosen one that is gone shows as the default, as the game then takes it.
+        if (!g.audio_read) read_audio_devices();
+        auto device_list = [&](int hit, Str row, const char *key, const std::vector<App::AudioDev> &devs) {
+            label(row);
+            std::vector<ListRow> rows = {{S(Str::VoiceDefaultDev), L"", L""}};
+            int sel = 0;
+            const std::string chosen = port_ini(key);
+            for (size_t i = 0; i < devs.size(); i++) {
+                rows.push_back({devs[i].name, L"", L""});
+                if (devs[i].id == chosen) sel = (int)i + 1;
+            }
+            drop_list(hit, cx, y - 1, {420, 480, 0, 0}, rows[sel], rows, sel, L"");
+            y += 40;
+        };
+        device_list(kHitVoiceMic, Str::VoiceMicRow, "voice_microphone", g.mics);
+        device_list(kHitVoiceOut, Str::VoiceOutRow, "voice_speaker", g.speakers);
         auto names = [&](const char *k) {
             std::wstring s;
             auto it = g.online.find(k);
@@ -2836,7 +2896,8 @@ struct Painter {
             y += 31;
         };
         wchar_t ver[128];
-        swprintf(ver, 128, S(Str::AboutVersion), L"" GAME_VERSION);
+        // a test version (-tN) says so; a release is its number alone
+        swprintf(ver, 128, wcschr(L"" GAME_VERSION, L'-') ? S(Str::AboutVersion) : L"%ls", L"" GAME_VERSION);
         row(Str::AboutVersionLabel, ver, -1);
         row(Str::AboutAuthorLabel, L"bilibili \u54C8\u96C5\u5E03\u6492", -1);
         row(Str::AboutBilibiliLabel, kLinks[0], 0);
@@ -3159,6 +3220,8 @@ void reset_page(Page p)
         port_ini_set("online", "0");
         port_ini_set("online_dns_mode", "insignia");
         port_ini_set("voice", "1");
+        port_ini_set("voice_microphone", "");
+        port_ini_set("voice_speaker", "");
     }
 }
 
@@ -3360,6 +3423,11 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 port_ini_set("msaa", row >= 2 ? std::to_string(kMsaaLevels[row - 2]) : std::string("0"));
             }
             if (g.list_open == kHitSysLang && row >= 0 && row < 2) port_ini_set("language", std::to_string(row + 1));
+            if ((g.list_open == kHitVoiceMic || g.list_open == kHitVoiceOut) && row >= 0) { // 0: Windows' default
+                const bool mic = g.list_open == kHitVoiceMic;
+                const std::vector<App::AudioDev> &devs = mic ? g.mics : g.speakers;
+                if (row <= (int)devs.size()) port_ini_set(mic ? "voice_microphone" : "voice_speaker", row ? devs[row - 1].id : std::string());
+            }
             if (g.list_open == kHitResList && row == 0) {
                 port_ini_set("render", "native");
                 port_ini_set("render_factor", "1.00"); // the in-game PC SETTINGS can leave 1.5 or 2 (x the window)
@@ -3404,6 +3472,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             if (g.page != (Page)id) g.page_scroll = g.scroll_target = 0; // another page opens at its top
             g.page = (Page)id;
             if (g.page == kSaves) g.saves_read = false; // read the disk again when the page is opened
+            if (g.page == kOnline) g.audio_read = false;   // and the microphones and speakers
         }
         else if (id == kHitLangZh) set_lang(Lang::Zh);
         else if (id == kHitLangEn) set_lang(Lang::En);
@@ -3514,7 +3583,8 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             online_import();
         }
         else if (id == kHitInsignia) ShellExecuteW(h, L"open", L"https://insignia.live/", nullptr, nullptr, SW_SHOWNORMAL);
-        else if (id == kHitGpu || id == kHitResList || id == kHitMode || id == kHitAspect || id == kHitWin || id == kHitAniso || id == kHitAa || id == kHitSysLang || id == kHitShadow) {
+        else if (id == kHitGpu || id == kHitResList || id == kHitMode || id == kHitAspect || id == kHitWin || id == kHitAniso || id == kHitAa || id == kHitSysLang || id == kHitShadow ||
+                 id == kHitVoiceMic || id == kHitVoiceOut) {
             g.list_open = id;
             g.list_scroll = g.list_scroll_max = 0;
         }
@@ -3682,6 +3752,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
                             : !wcscmp(v, L"aniso")  ? kHitAniso
                             : !wcscmp(v, L"aa")     ? kHitAa
                             : !wcscmp(v, L"language") ? kHitSysLang
+                            : !wcscmp(v, L"voicemic") ? kHitVoiceMic
+                            : !wcscmp(v, L"voiceout") ? kHitVoiceOut
                             : !wcscmp(v, L"padmap") ? kHitPadMap
                                                     : kHitResList;
         }

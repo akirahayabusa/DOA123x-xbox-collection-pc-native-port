@@ -37,9 +37,7 @@ Taken in this port, rendered at 2880×1440 and scaled down. Dead or Alive 1 Ulti
 <img src="docs/screenshots/doa/doax_vacation.jpg" alt="Dead or Alive Xtreme Beach Volleyball, vacation" width="56.8%">
 </p>
 
-## Features of the full release
-
-This is everything the full release will have. What is marked "in development" is not in the present version and comes with later ones.
+## Features
 
 **Games**
 
@@ -48,23 +46,24 @@ This is everything the full release will have. What is marked "in development" i
 - The games share their saves as on the console, so DOA2U finds DOA3's and DOAX's; saves can be backed up, restored and imported.
 - English and Japanese (the languages the games have).
 
-**Online play (in development)**
+**Online play**
 
-- DOA1U and DOA2U over [Insignia](https://insignia.live): sign-in, lobbies, matchmaking and fights, together with players on the console. DOA3 and
-  DOAX never had online play.
+- DOA1U and DOA2U over [Insignia](https://insignia.live): sign-in, quick match, OptiMatch, hosting, friends and world rankings, together with players
+  on the console and in xemu. DOA3 and DOAX never had online play.
+- Voice chat: the PC's microphone and speakers as the Xbox headset, with a choice of microphone and output device.
+- Getting ready in the launcher: make and register a console, import the console and accounts from the Ninja Gaiden Black port or xemu, open the
+  Xbox Live dashboard, choose DNS, check the network.
+- The title update Insignia asks for at the first sign-in is downloaded and installed by the game itself; the updated games run from then on.
 
 **Picture**
 
 - Rendering at several times the original resolution; FXAA, MSAA, anisotropic filtering.
 - Window, borderless and exclusive fullscreen; 16:9 and 4:3; brightness and gamma.
 - The original speed at 60 frames a second, low-latency presentation; shaders made ahead, against stutter at a first visit to a scene.
-- 16:10, 21:9 and other wide screens (in development).
-- The picture matched to the console's scene by scene (in development).
 
 **Sound**
 
 - Stereo, Dolby Surround and multichannel output.
-- Each stage's reverb from the games' own effect programs (in development).
 
 **Controls**
 
@@ -72,15 +71,32 @@ This is everything the full release will have. What is marked "in development" i
 - Player 1's and player 2's buttons changed apart and swapped with one click; the launcher shows live which controller is whose.
 - Two players on one keyboard, player 1 on WASD and player 2 on the arrow keys; the keys can be changed.
 
+## Future plan
+
+- **LAN play**: fights between players on one LAN (or a virtual LAN such as ZeroTier or Tailscale), without an Insignia account or the internet;
+  switched with Insignia in the launcher.
+- **Wide screens**: 16:10, 21:9 and other shapes.
+- **The picture**: matched to the console's scene by scene.
+- **Stage reverb**: each stage's reverb from the games' own effect programs.
+
 ## How to use
 
-1. Download **[doa-pc-0.1.0-t2-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-0.1.0-t2-win32.zip)** (5 MB) and unpack it to a folder that can be written
+1. Download **[doa-pc-1.0.0-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.0-win32.zip)** (5 MB) and unpack it to a folder that can be written
    to (not `Program Files`).
 2. Run `Dead or Alive PC Launcher.exe` and choose the game at the top left.
 3. On the Install page choose your own original US retail disc image (`.iso`). Ultimate has two discs; with either one installed both DOA1U and DOA2U can be played.
 4. Press Play. `Alt+Enter` switches between window and fullscreen.
 
 Requirements: 64-bit Windows 10 / 11, a graphics card with Direct3D 9 and a recent driver. Each disc takes about 4 GB.
+
+### Online play
+
+1. On the launcher's Online page switch Online on. For the console, one of three: played online in the Ninja Gaiden Black port, From Black; registered
+   in xemu, Import; neither, New console and then How to register, to register with Insignia in the port.
+2. With a proxy's TUN mode on, choose Local InsigniaDNS.exe for DNS (the "?" by DNS explains), then Check network.
+3. In the game: MODE SELECT (1 Ultimate: the title menu) → DOA ONLINE → your gamertag. At the first sign-in install the title update as asked, about a minute.
+4. One console must not be online in two places at once (Ninja Gaiden Black and Dead or Alive, say). Fighting a PC behind the same router, allow the
+   game when Windows Firewall first asks.
 
 ### Default keys
 

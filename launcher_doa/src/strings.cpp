@@ -201,10 +201,10 @@ const Pair kText[(int)Str::Count] = {
      L"location is launcher.ini’s hdd, by default the savedata folder beside the launcher."},
     {L"死或生 · PC 原生移植", L"Dead or Alive · native PC port"},
     {L"《死或生 1 终极版》《死或生 2 终极版》《死或生 3》《死或生 沙滩排球》（均为初代 Xbox）的非官方 Windows 原生移植，在左上角切换。目前只支持美版零售原版光盘镜像；终极版的两张光盘任选一张，两作都能玩。"
-     L"联网对战还不支持。需要你自己合法取得的游戏镜像。",
+     L"1、2 终极版能通过 Insignia 联网对战。需要你自己合法取得的游戏镜像。",
      L"An unofficial native Windows port of Dead or Alive 1 Ultimate, 2 Ultimate, 3 and Xtreme Beach Volleyball "
      L"for the original Xbox; switch at the top left. Only the original US retail disc images for now; either disc of Ultimate "
-     L"has both games. Online play is not supported yet. Your own legally obtained game image is required."},
+     L"has both games. 1 and 2 Ultimate play online over Insignia. Your own legally obtained game image is required."},
     {L"版本", L"Version"},
     {L"%ls（测试版）", L"%ls (test version)"},
     {L"作者", L"Author"},
@@ -599,6 +599,9 @@ const Pair kText[(int)Str::Count] = {
     {L"语音聊天", L"Voice chat"},
     {L"电脑的麦克风和扬声器当 Xbox 耳机用，联网对战时和对手说话。没有麦克风时游戏当作没插耳机。",
      L"The PC’s microphone and speakers as the Xbox headset, to talk with opponents online. Without a microphone the game sees no headset."},
+    {L"麦克风", L"Microphone"},
+    {L"语音输出", L"Voice output"},
+    {L"Windows 默认（通信设备）", L"Windows default (communications)"},
     {L"重建主机",
      L"Rebuild the console"},
     {L"选择文件…",

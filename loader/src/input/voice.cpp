@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <deque>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace {
@@ -179,14 +180,40 @@ IAudioCaptureClient *g_capture = nullptr;
 IXAudio2 *g_xa = nullptr;
 IXAudio2MasteringVoice *g_master = nullptr;
 
-IMMDevice *capture_endpoint()
+// The endpoint chosen in the launcher (hayabusa.ini voice_microphone / voice_speaker, an ID) while it is there; else
+// Windows' default communications endpoint for that direction
+IMMDevice *endpoint(EDataFlow flow, const std::wstring &chosen)
 {
     IMMDeviceEnumerator *e = nullptr;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&e)))) return nullptr;
     IMMDevice *d = nullptr;
-    if (FAILED(e->GetDefaultAudioEndpoint(eCapture, eCommunications, &d))) d = nullptr;
+    DWORD state = 0;
+    if (!chosen.empty() && (FAILED(e->GetDevice(chosen.c_str(), &d)) || FAILED(d->GetState(&state)) || state != DEVICE_STATE_ACTIVE)) {
+        if (d) d->Release();
+        d = nullptr;
+        logf("[voice] the chosen %s is not there: Windows' default instead", flow == eCapture ? "microphone" : "speaker");
+    }
+    if (!d && FAILED(e->GetDefaultAudioEndpoint(flow, eCommunications, &d))) d = nullptr;
     e->Release();
     return d;
+}
+
+IMMDevice *capture_endpoint() { return endpoint(eCapture, g_cfg.voice_microphone); }
+
+// The chosen speakers as XAudio2 2.9 names a device: the endpoint's interface path. Empty: the default.
+std::wstring speaker_path()
+{
+    std::wstring path;
+    if (g_cfg.voice_speaker.empty()) return path;
+    if (IMMDevice *d = endpoint(eRender, g_cfg.voice_speaker)) {
+        LPWSTR id = nullptr;
+        if (SUCCEEDED(d->GetId(&id)) && id) {
+            path = std::wstring(L"\\\\?\\SWD#MMDEVAPI#") + id + L"#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+            CoTaskMemFree(id);
+        }
+        d->Release();
+    }
+    return path;
 }
 
 // The microphone converted by Windows to the game's format (shared mode, AUTOCONVERTPCM): opened with the first
@@ -218,9 +245,24 @@ bool open_capture()
 
 bool open_render(Object *o)
 {
-    if (!g_xa && (FAILED(XAudio2Create(&g_xa, 0, XAUDIO2_DEFAULT_PROCESSOR)) || FAILED(g_xa->CreateMasteringVoice(&g_master)))) {
-        logf("[voice] no speakers for the headphone (XAudio2)");
-        return false;
+    if (!g_xa) {
+        const std::wstring path = speaker_path();
+        bool ok = SUCCEEDED(XAudio2Create(&g_xa, 0, XAUDIO2_DEFAULT_PROCESSOR));
+        if (ok && !path.empty() && FAILED(g_xa->CreateMasteringVoice(&g_master, XAUDIO2_DEFAULT_CHANNELS, XAUDIO2_DEFAULT_SAMPLERATE, 0,
+                                                                      path.c_str(), nullptr, AudioCategory_Communications))) {
+            logf("[voice] the chosen speakers did not open: the default instead");
+            g_master = nullptr;
+        }
+        if (ok && !g_master)
+            ok = SUCCEEDED(g_xa->CreateMasteringVoice(&g_master, XAUDIO2_DEFAULT_CHANNELS, XAUDIO2_DEFAULT_SAMPLERATE, 0, nullptr,
+                                                      nullptr, AudioCategory_Communications));
+        if (!ok) {
+            logf("[voice] no speakers for the headphone (XAudio2)");
+            if (g_xa) g_xa->Release();
+            g_xa = nullptr;
+            return false;
+        }
+        logf("[voice] headphone on %s", path.empty() ? "the default speakers" : "the chosen speakers");
     }
     if (FAILED(g_xa->CreateSourceVoice(&o->out, &g_fmt))) return false;
     o->out->Start();
