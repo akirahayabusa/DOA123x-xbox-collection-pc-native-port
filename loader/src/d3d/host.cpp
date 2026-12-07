@@ -22,6 +22,8 @@
 #include <string>
 #include <vector>
 
+extern "C" IMAGE_DOS_HEADER __ImageBase; // the module this code is in (the runtime)
+
 namespace xd3d {
 void texture_pool_start(IDirect3DDevice9 *dev); // texture.cpp: the texture pool filled to its targets
 void draw_ring_prepare(IDirect3DDevice9 *d);    // draw.cpp: the draw ring sets made and written at device creation
@@ -328,7 +330,7 @@ DWORD WINAPI ui_thread(void *)
         set_desc(GetCurrentThread(), L"window (messages, raw mouse)");
     ACTCTXW ac = {sizeof ac};
     ac.dwFlags = ACTCTX_FLAG_HMODULE_VALID | ACTCTX_FLAG_RESOURCE_NAME_VALID;
-    ac.hModule = GetModuleHandleW(L"blackrt.dll");
+    ac.hModule = (HMODULE)&__ImageBase; // this runtime, whatever its file is called
     ac.lpResourceName = MAKEINTRESOURCEW(2);
     HANDLE ctx = CreateActCtxW(&ac);
     ULONG_PTR cookie = 0;
@@ -336,7 +338,7 @@ DWORD WINAPI ui_thread(void *)
         logf("host: common controls 6 not activated (%lu); dialogs keep the classic look", GetLastError());
     WNDCLASSEXW wc = {sizeof wc};
     wc.lpfnWndProc = wndproc;
-    wc.hInstance = GetModuleHandleW(L"blackrt.dll");
+    wc.hInstance = (HMODULE)&__ImageBase;
     wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     wc.lpszClassName = L"BlackLoaderWindow";

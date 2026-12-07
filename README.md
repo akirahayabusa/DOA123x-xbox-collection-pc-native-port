@@ -130,7 +130,7 @@ cmake -S loader -B build -G "Visual Studio 15 2017" -A Win32
 cmake --build build --config RelWithDebInfo --target doa launcher_doa
 ```
 
-得到每一作的程序（`Dead or Alive 1 Ultimate.exe`、`Dead or Alive 2 Ultimate.exe`、`Dead or Alive 3.exe`、`Dead or Alive Xtreme Beach Volleyball.exe`）、`Dead or Alive PC Launcher.exe` 和 `blackrt.dll`；把 `seed_doa\` 里的四个文件和 `launcher_doa\art\*.jpg`
+得到每一作的程序（`Dead or Alive 1 Ultimate.exe`、`Dead or Alive 2 Ultimate.exe`、`Dead or Alive 3.exe`、`Dead or Alive Xtreme Beach Volleyball.exe`）、`Dead or Alive PC Launcher.exe` 和 `hayabusa.dll`；把 `seed_doa\` 里的四个文件和 `launcher_doa\art\*.jpg`
 （放进 `art\`）复制到旁边即可使用。`tools\make_doa_release.ps1 -Bin build\RelWithDebInfo` 直接做成压缩包。
 
 配置时 CMake 会下载 SDL3 3.4.18 的源码（校验 SHA-256）；已有解压好的源码时用 `-DNGB_SDL3_DIR=<路径>`。

@@ -1,4 +1,4 @@
-# Packs Dead or Alive's release: dist\doa-pc-<version>-win32.zip with one folder, DOA-PC\ (launcher, game program, blackrt.dll, the
+# Packs Dead or Alive's release: dist\doa-pc-<version>-win32.zip with one folder, DOA-PC\ (launcher, game programs, hayabusa.dll, the
 # files made ahead of seed_doa\, the background pictures, both READMEs, LICENSE.txt), and a -symbols zip to read crash reports with.
 # The version is DOA_VERSION_STRING of loader\CMakeLists.txt. As tools\make_release.ps1, Ninja Gaiden's.
 #   tools\make_doa_release.ps1 -Bin <build>\RelWithDebInfo
@@ -10,7 +10,7 @@ if ((Get-Content -LiteralPath "$root\loader\CMakeLists.txt" -Raw) -notmatch 'set
 $version = $Matches[1]
 
 $games = 'Dead or Alive 1 Ultimate.exe', 'Dead or Alive 2 Ultimate.exe', 'Dead or Alive 3.exe', 'Dead or Alive Xtreme Beach Volleyball.exe'
-$programs = @('Dead or Alive PC Launcher.exe') + $games + @('blackrt.dll')
+$programs = @('Dead or Alive PC Launcher.exe') + $games + @('hayabusa.dll')
 $seeds = 'draw_states.bin', 'shader_seed.bin', 'texture_pool.txt', 'vertex_programs.bin'
 $art = 'doa1.jpg', 'doa2.jpg', 'doa3.jpg', 'doax.jpg'
 
@@ -42,7 +42,7 @@ try {
     foreach ($a in $art) { Copy-Item -LiteralPath "$root\launcher_doa\art\$a" "$out\art" }
     Copy-Item -LiteralPath "$root\README.md", "$root\README.en.md" $out
     Copy-Item -LiteralPath "$root\LICENSE" "$out\LICENSE.txt"
-    foreach ($p in 'blackrt.pdb', 'blackrt.map', 'Dead or Alive PC Launcher.pdb') { Copy-Item -LiteralPath "$Bin\$p" $sym }
+    foreach ($p in 'hayabusa.pdb', 'hayabusa.map', 'Dead or Alive PC Launcher.pdb') { Copy-Item -LiteralPath "$Bin\$p" $sym }
 
     $name = "$dist\doa-pc-$version-win32"
     Compress-Archive -Path "$stage\*" -DestinationPath "$name.zip" -Force

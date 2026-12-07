@@ -2,7 +2,7 @@
  * The game programs' stub: address-space owner for the Xbox image. Built twice (loader/CMakeLists.txt):
  * Ninja Gaiden Black.exe with NGB_GAME=1, Ninja Gaiden.exe (2004) with NGB_GAME=2, and one for each Dead or Alive game
  * (4 1 Ultimate, 5 2 Ultimate, 6 3, 7 Xtreme Beach Volleyball); started without a game on the
- * command line, each looks for its own game (blackrt.dll, BlackMainFor). Without NGB_GAME it calls BlackMain, as the
+ * command line, each looks for its own game (hayabusa.dll, BlackMainFor). Without NGB_GAME it calls BlackMain, as the
  * old Ninja Gaiden Black Any.exe did.
  *
  * Linked at base 0x10000 (/FIXED, no CRT). The uninitialized array below makes this image span
@@ -11,7 +11,7 @@
  * Ninja Gaiden Black: image 0x10000-0xE17000 (size_of_image 0xE07000); Ninja Gaiden (2004) title update 1.06.04:
  * 0x10000-0xE9D000 (size_of_image 0xE8C020), so the reserve is 0xEA0000 (only address space: the pages are
  * committed when touched). Dead or Alive Ultimate's DOA2.xbe is larger still, 0x10000-0x106DAE0: 0x1070000.
- * blackrt.dll (loaded through the import table) copies the XBE over this whole image, including these
+ * hayabusa.dll (loaded through the import table) copies the XBE over this whole image, including these
  * PE headers and this code, so nothing here may run after BlackMain is entered. BlackMain never returns.
  */
 #include <windows.h>

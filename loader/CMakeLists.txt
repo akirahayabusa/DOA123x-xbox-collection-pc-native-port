@@ -32,7 +32,7 @@ function(ngb_version_info target type desc file)
   set(NGB_RC_COMMENTS "Fan-made native PC port; https://github.com/akirahayabusa/ngb-pc-native-port-release")
   set(NGB_RC_VERSION "${NGB_VERSION_STRING}")
   set(NGB_RC_NUMBERS "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},${NGB_VERSION_TWEAK}")
-  if(target MATCHES "doa") # Dead or Alive's programs: their own name and number
+  if(target MATCHES "doa" OR target STREQUAL "blackrt") # Dead or Alive's programs and the runtime: their own name and number
     set(NGB_RC_PRODUCT "Dead or Alive PC Native Port")
     set(NGB_RC_COMMENTS "Fan-made native PC port; https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port")
     set(NGB_RC_VERSION "${DOA_VERSION_STRING}")
@@ -43,7 +43,8 @@ function(ngb_version_info target type desc file)
   target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version_${target}.rc")
 endfunction()
 
-# blackrt.dll: XBE loader, HLE kernel, hooks. Everything that is real code lives here.
+# The runtime, hayabusa.dll (target blackrt, the name it had in black-pc and Ninja Gaiden): XBE loader, HLE kernel, hooks.
+# Everything that is real code lives here.
 add_library(blackrt SHARED
   src/main.cpp
   src/log.cpp
@@ -159,8 +160,9 @@ FetchContent_MakeAvailable(SDL3)
 target_sources(blackrt PRIVATE src/input/sdlpad.cpp)
 target_link_libraries(blackrt PRIVATE SDL3::SDL3-static)
 # Xbox SEH handlers run through the same fs:[0] chain; no SafeSEH tables anywhere in the process.
-ngb_version_info(blackrt VFT_DLL "Ninja Gaiden Black runtime" "blackrt.dll")
-target_link_options(blackrt PRIVATE /SAFESEH:NO /MAP) # blackrt.map: port addresses in crash logs -> functions
+set_target_properties(blackrt PROPERTIES OUTPUT_NAME "hayabusa")
+ngb_version_info(blackrt VFT_DLL "Dead or Alive PC port runtime" "hayabusa.dll")
+target_link_options(blackrt PRIVATE /SAFESEH:NO /MAP) # hayabusa.map: port addresses in crash logs -> functions
 
 # black.exe: tiny stub with no CRT. Linked at 0x10000 with a large BSS so its own image owns the
 # XBE's address range (0x10000-0x587a40) before Windows can place heaps or stacks there.
@@ -208,7 +210,7 @@ function(ngb_game_program target game name desc)
 endfunction()
 ngb_game_program(black 1 "Ninja Gaiden Black" "Ninja Gaiden Black")
 ngb_game_program(ng04 2 "Ninja Gaiden" "Ninja Gaiden (2004)")
-# Dead or Alive: a program for each game (4-7), as the launcher's switch; one blackrt.dll. Target doa builds the four.
+# Dead or Alive: a program for each game (4-7), as the launcher's switch; one hayabusa.dll. Target doa builds the four.
 ngb_game_program(doa1 4 "Dead or Alive 1 Ultimate" "Dead or Alive 1 Ultimate")
 ngb_game_program(doa2 5 "Dead or Alive 2 Ultimate" "Dead or Alive 2 Ultimate")
 ngb_game_program(doa3 6 "Dead or Alive 3" "Dead or Alive 3")

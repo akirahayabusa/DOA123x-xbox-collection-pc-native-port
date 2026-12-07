@@ -134,7 +134,7 @@ cmake -S loader -B build -G "Visual Studio 15 2017" -A Win32
 cmake --build build --config RelWithDebInfo --target doa launcher_doa
 ```
 
-This makes a program for each game (`Dead or Alive 1 Ultimate.exe`, `Dead or Alive 2 Ultimate.exe`, `Dead or Alive 3.exe`, `Dead or Alive Xtreme Beach Volleyball.exe`), `Dead or Alive PC Launcher.exe` and `blackrt.dll`; put the four files of `seed_doa\` and `launcher_doa\art\*.jpg`
+This makes a program for each game (`Dead or Alive 1 Ultimate.exe`, `Dead or Alive 2 Ultimate.exe`, `Dead or Alive 3.exe`, `Dead or Alive Xtreme Beach Volleyball.exe`), `Dead or Alive PC Launcher.exe` and `hayabusa.dll`; put the four files of `seed_doa\` and `launcher_doa\art\*.jpg`
 (in a folder `art\`) beside them. `tools\make_doa_release.ps1 -Bin build\RelWithDebInfo` makes the zip.
 
 CMake downloads the source of SDL3 3.4.18 (checked by its SHA-256); with an unpacked copy use `-DNGB_SDL3_DIR=<path>`.

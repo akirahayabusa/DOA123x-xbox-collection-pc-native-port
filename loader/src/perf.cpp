@@ -468,7 +468,7 @@ private:
             }
         }
         char b[48];
-        snprintf(b, sizeof b, "port: blackrt+0x%x", a - r_.rt_lo);
+        snprintf(b, sizeof b, "port: hayabusa+0x%x", a - r_.rt_lo);
         return b;
     }
 
@@ -579,7 +579,7 @@ void write_report(Recording *r)
     Symbolizer sym(*r);
     size_t ns = r->nsamples;
     enum Cls { kGame, kPort, kDriver, kOther, kBlocked, kClsCount };
-    static const char *cls_name[kClsCount] = {"game code (the XBE)", "port code (blackrt: D3D/kernel/audio HLE)",
+    static const char *cls_name[kClsCount] = {"game code (the XBE)", "port code (hayabusa.dll: D3D/kernel/audio HLE)",
                                               "Direct3D 9 runtime / GPU driver / Windows (called by the port)",
                                               "other code (no caller found)", "blocked: sleeping or waiting inside the frame"};
     double cls[3][kClsCount] = {};
