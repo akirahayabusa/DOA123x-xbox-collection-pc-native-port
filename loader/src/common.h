@@ -141,6 +141,7 @@ struct Config {
     // The Xbox's address: this PC's LAN address (the adapter with the default gateway), so consoles behind one router
     // reach each other; online_lan_ip names it when that choice is wrong (net/vnet.cpp choose_guest_address)
     std::wstring online_lan_ip;
+    bool online_upnp = true; // ask the home router (UPnP) to forward UDP 3074 to this PC (net/upnp.cpp)
     bool voice = true; // the Xbox Communicator from the PC's microphone and speakers (input/voice.cpp)
     // its microphone and speakers: Windows endpoint IDs (the launcher's lists); empty or gone: Windows' default communications ones
     std::wstring voice_microphone, voice_speaker;

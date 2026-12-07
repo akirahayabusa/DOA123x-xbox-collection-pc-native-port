@@ -144,6 +144,7 @@ bool apply_line(const char *line, bool from_cli)
         }
         else if (k == "online_insigniadns") g_cfg.online_insigniadns = widen(val);
         else if (k == "online_lan_ip") g_cfg.online_lan_ip = widen(val);
+        else if (k == "online_upnp") g_cfg.online_upnp = v != 0;
         else if (k == "voice") g_cfg.voice = v != 0;
         else if (k == "voice_microphone") g_cfg.voice_microphone = widen(val);
         else if (k == "voice_speaker") g_cfg.voice_speaker = widen(val);
@@ -256,6 +257,7 @@ void write_all(FILE *f)
     fprintf(f, "online_dns_mode = %s\n", g_cfg.online_dns_pc ? "insigniadns" : g_cfg.online_dns_console ? "console" : "insignia");
     if (!g_cfg.online_insigniadns.empty()) fprintf(f, "online_insigniadns = %s\n", narrow(g_cfg.online_insigniadns).c_str());
     if (!g_cfg.online_lan_ip.empty()) fprintf(f, "online_lan_ip = %s\n", narrow(g_cfg.online_lan_ip).c_str());
+    fprintf(f, "online_upnp = %d\n", g_cfg.online_upnp ? 1 : 0); // UPnP forwarding of UDP 3074 (online play)
     fprintf(f, "voice = %d\n", g_cfg.voice ? 1 : 0); // the communicator (online play)
     if (!g_cfg.voice_microphone.empty()) fprintf(f, "voice_microphone = %s\n", narrow(g_cfg.voice_microphone).c_str());
     if (!g_cfg.voice_speaker.empty()) fprintf(f, "voice_speaker = %s\n", narrow(g_cfg.voice_speaker).c_str());

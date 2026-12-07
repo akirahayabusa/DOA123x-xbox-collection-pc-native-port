@@ -179,7 +179,7 @@ enum {
     kHitCpuMode = 380, kHitPresent = 384, kHitExcl60 = 386, kHitFixedClock = 390,
     kHitCtlTab = 600, kHitPadPorts = 610, kHitPadSwap = 612, kHitKey = 620, kHitPadMap = 700, // + input * 2 + slot; + button * 16 (+ 1 + row: its list)
     kHitWebsite = 490, kHitClearCache = 495, kHitOpenSaves = 500, kHitBackupNow, kHitOpenBackups, kHitImport, kHitRestore = 510,
-    kHitOnline = 520, kHitPickEeprom = 530, kHitPickHdd, kHitImportXemu, kHitNewConsole, kHitRegister, kHitDashboard, kHitRebuildConsole, kHitDnsMode = 540, kHitNetCheck = 545, kHitInsignia, kHitDnsAddr, kHitDnsFind, kHitHelpRegister, kHitNgImport, kHitVoice = 560, kHitVoiceMic = 562, kHitVoiceOut = 564,
+    kHitOnline = 520, kHitPickEeprom = 530, kHitPickHdd, kHitImportXemu, kHitNewConsole, kHitRegister, kHitDashboard, kHitRebuildConsole, kHitDnsMode = 540, kHitNetCheck = 545, kHitInsignia, kHitDnsAddr, kHitDnsFind, kHitHelpRegister, kHitNgImport, kHitVoice = 560, kHitVoiceMic = 562, kHitVoiceOut = 564, kHitUpnp = 566,
     kHitModule = 580, // + an index into kModules
 };
 static_assert(kHitWebsite + 4 <= kHitClearCache && kHitImport < kHitRestore, "button ids overlap");
@@ -2683,7 +2683,7 @@ struct Painter {
         auto it_acc = g.online.find("local_account");
         size_t n_acc = it_acc == g.online.end() ? 0 : it_acc->second.size();
         bool local_ok = online_value("local") == "ok";
-        float y = settings_page(Str::NavOnline, Str::OnlineCard, 5 + (local_ok ? (int)std::max<size_t>(n_acc, 1) : 0), &c);
+        float y = settings_page(Str::NavOnline, Str::OnlineCard, 6 + (local_ok ? (int)std::max<size_t>(n_acc, 1) : 0), &c);
         const float lx = c.left + 26, cx = c.left + 210, right = c.right - 26, bw = 120;
         auto label = [&](Str s) { text(S(s), {lx, y, cx - 10, y + 30}, 13.5f, kAsh); };
         auto path_row = [&](Str s, const char *key, int hit) {
@@ -2697,6 +2697,11 @@ struct Painter {
         };
         label(Str::OnlineSwitch);
         segmented(kHitOnline, cx, y, {S(Str::On), S(Str::Off)}, port_ini("online") == "1" ? 0 : 1, 72);
+        y += 40;
+        // UPnP: the home router asked to forward Xbox Live's port to this PC (hayabusa.ini online_upnp, default on)
+        label(Str::UpnpRow);
+        segmented(kHitUpnp, cx, y, {S(Str::On), S(Str::Off)}, port_ini("online_upnp") == "0" ? 1 : 0, 72);
+        text(S(Str::UpnpNote), {cx + 2 * 78 + 10, y - 4, right, y + 34}, 12, kAsh, 0.8f);
         y += 40;
         // the Xbox Communicator from the PC's microphone and speakers (hayabusa.ini voice, default on)
         label(Str::VoiceSwitch);
@@ -3220,6 +3225,7 @@ void reset_page(Page p)
         port_ini_set("online", "0");
         port_ini_set("online_dns_mode", "insignia");
         port_ini_set("voice", "1");
+        port_ini_set("online_upnp", "1");
         port_ini_set("voice_microphone", "");
         port_ini_set("voice_speaker", "");
     }
@@ -3553,6 +3559,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         else if (id >= kHitHud && id < kHitHud + 2) port_ini_set("perfhud", id == kHitHud ? "1" : "0");
         else if (id >= kHitOnline && id < kHitOnline + 2) port_ini_set("online", id == kHitOnline ? "1" : "0");
         else if (id >= kHitVoice && id < kHitVoice + 2) port_ini_set("voice", id == kHitVoice ? "1" : "0");
+        else if (id >= kHitUpnp && id < kHitUpnp + 2) port_ini_set("online_upnp", id == kHitUpnp ? "1" : "0");
         else if (id >= kHitDnsMode && id < kHitDnsMode + 2) {
             port_ini_set("online_dns_mode", id == kHitDnsMode ? "insignia" : "insigniadns");
             if (id != kHitDnsMode && port_ini("online_insigniadns").empty()) dns_find(); // first time: this PC's

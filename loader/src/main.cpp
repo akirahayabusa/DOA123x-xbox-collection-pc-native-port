@@ -24,6 +24,7 @@
 #include "nv2a_display.h"
 #include "dashboard.h"
 #include "usb_ohci.h"
+#include "net/upnp.h"
 #include "net/online.h"
 #include "net/dashfonts.h"
 #include "perf.h"
@@ -1056,6 +1057,7 @@ int run(void *reserve, unsigned reserve_size)
         request_exit(5, "timeout");
         dump_threads();
     }
+    upnp_close(1500); // the router's forwarding of this run taken away (net/upnp.cpp); the watchdog ends us at 3 s
     return g_exit_code.load();
 }
 

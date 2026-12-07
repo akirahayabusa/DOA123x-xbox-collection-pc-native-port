@@ -301,6 +301,8 @@ enum class Str {
     VoiceMicRow,
     VoiceOutRow,
     VoiceDefaultDev,
+    UpnpRow,
+    UpnpNote,
     AskRebuildTitle,
     ChooseFile,
     DashFilter,

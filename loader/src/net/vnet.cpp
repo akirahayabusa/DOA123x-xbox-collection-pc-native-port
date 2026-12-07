@@ -14,6 +14,7 @@
 #include "d3d/perfhud.h"
 #include "kernel/xboxkrnl.h"
 #include "net/nvnet.h"
+#include "net/upnp.h"
 
 #include <algorithm>
 #include <cctype>
@@ -72,6 +73,7 @@ constexpr uint32_t GW_IP = NET | 2, DNS_IP = NET | 3;
 // virtual network. Xbox Live sends to a peer's LAN address when the two share one public address (one router): with
 // every port at 10.0.2.15 a peer looked like the console itself and joining it never left the game (docs/09, r209).
 uint32_t g_guest_ip = NET | 15, g_lan = NET, g_lan_mask = 0xFFFFFF00, g_lan_gw = GW_IP;
+uint32_t g_pc_ip = 0; // this PC's LAN address (0: none found), where UPnP sends the router's port
 const uint8_t kGwMac[6] = {0x52, 0x55, 0x0A, 0x00, 0x02, 0x02};
 constexpr int MTU = 1500;
 
@@ -286,6 +288,8 @@ Flow *flow_for(uint16_t guest_port, bool dns)
     int ll = sizeof local;
     getsockname(f.s, (sockaddr *)&local, &ll);
     logf("[net] UDP %s port %u -> host port %u", dns ? "DNS relay for Xbox" : "Xbox", guest_port, ntohs(local.sin_port));
+    // Xbox Live's port (peers and the security gateway): the home router asked to let peers elsewhere in (net/upnp.cpp)
+    if (!dns && guest_port == 3074) upnp_forward(3074, g_pc_ip, ntohs(local.sin_port));
     return &(table[guest_port] = f);
 }
 
@@ -827,21 +831,17 @@ std::vector<uint32_t> system_dns_servers()
     return {0x08080808}; // not read yet (the first notification is a few ms after start)
 }
 
-// The Xbox's address (g_guest_ip): online_lan_ip when given, else the IPv4 address of the adapter with a default
-// gateway (Ethernet or Wi-Fi, up: not a proxy's TUN or a VPN), its network and router; none: 10.0.2.15 behind the
-// virtual gateway as before. Read once at start (GetAdaptersAddresses, about 11 ms).
+// This PC's LAN address (g_pc_ip), its network and router: online_lan_ip when given, else the IPv4 address of the
+// adapter with a default gateway (Ethernet or Wi-Fi, up: not a proxy's TUN or a VPN). The Xbox takes it (g_guest_ip) so
+// consoles behind one router reach each other; else 10.0.2.15 behind the virtual gateway as before. UPnP forwards the
+// router's port to g_pc_ip whichever the Xbox has. Read once at start (GetAdaptersAddresses, about 11 ms).
 void choose_guest_address()
 {
     const std::string wanted = narrow(g_cfg.online_lan_ip);
     in_addr w = {};
     const bool named = !wanted.empty() && inet_pton(AF_INET, wanted.c_str(), &w) == 1;
-    // online_dns_mode = console: the console's own DNS setting is often this PC's InsigniaDNS, at this PC's address;
-    // an Xbox at that address would take its DNS server for itself and never send a query (the Ninja Gaiden port's
-    // review, 2026-12-07). Kept at 10.0.2.15 then, unless online_lan_ip names an address.
-    if (g_cfg.online_dns_console && !named) {
-        logf("[net] online_dns_mode = console: the Xbox stays at 10.0.2.15 (its DNS may be this PC's own address)");
-        return;
-    }
+    uint32_t mask = 0, gw_ip = 0;
+    int bits = 0;
     const ULONG flags = GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
     ULONG size = 0;
     GetAdaptersAddresses(AF_INET, flags, nullptr, nullptr, &size);
@@ -849,30 +849,43 @@ void choose_guest_address()
     size = (ULONG)(buf.size() * 8);
     auto *aa = (IP_ADAPTER_ADDRESSES *)buf.data();
     if (size && GetAdaptersAddresses(AF_INET, flags, nullptr, aa, &size) == NO_ERROR)
-        for (IP_ADAPTER_ADDRESSES *a = aa; a; a = a->Next) {
+        for (IP_ADAPTER_ADDRESSES *a = aa; a && !g_pc_ip; a = a->Next) {
             if (a->OperStatus != IfOperStatusUp || !a->FirstGatewayAddress) continue;
             if (!named && a->IfType != IF_TYPE_ETHERNET_CSMACD && a->IfType != IF_TYPE_IEEE80211) continue;
             const auto *gw = (const sockaddr_in *)a->FirstGatewayAddress->Address.lpSockaddr;
             if (gw->sin_family != AF_INET) continue;
-            for (IP_ADAPTER_UNICAST_ADDRESS *u = a->FirstUnicastAddress; u; u = u->Next) {
+            for (IP_ADAPTER_UNICAST_ADDRESS *u = a->FirstUnicastAddress; u && !g_pc_ip; u = u->Next) {
                 const auto *sin = (const sockaddr_in *)u->Address.lpSockaddr;
                 const uint32_t ip = ntohl(sin->sin_addr.s_addr);
                 if (sin->sin_family != AF_INET || (ip >> 16) == 0xA9FE || (named && ip != ntohl(w.s_addr))) continue;
                 // a PC inside 10.0.2.0/24 itself (a VirtualBox / QEMU guest): its address could be the virtual gateway or
                 // DNS, and udp() drops that network as the virtual one; the Xbox stays at 10.0.2.15 (Ninja Gaiden's review)
                 if ((ip & 0xFFFFFF00) == NET) continue;
-                const int bits = std::min<int>(std::max<int>(u->OnLinkPrefixLength, 8), 30);
-                g_guest_ip = ip;
-                g_lan_mask = 0xFFFFFFFFu << (32 - bits);
-                g_lan = ip & g_lan_mask;
-                g_lan_gw = ntohl(gw->sin_addr.s_addr);
-                logf("[net] the Xbox takes this PC's LAN address %s/%d (router %s%s): consoles behind one router reach each other",
-                     ip_str(g_guest_ip).c_str(), bits, ip_str(g_lan_gw).c_str(), named ? ", online_lan_ip" : "");
-                return;
+                bits = std::min<int>(std::max<int>(u->OnLinkPrefixLength, 8), 30);
+                mask = 0xFFFFFFFFu << (32 - bits);
+                gw_ip = ntohl(gw->sin_addr.s_addr);
+                g_pc_ip = ip;
             }
         }
-    logf("[net] %s: the Xbox is 10.0.2.15 behind the virtual gateway (peers behind this PC's router cannot reach it)",
-         named ? "online_lan_ip names no address of this PC's adapters with a gateway" : "no LAN adapter with a gateway");
+    if (!g_pc_ip) {
+        logf("[net] %s: the Xbox is 10.0.2.15 behind the virtual gateway (peers behind this PC's router cannot reach it)",
+             named ? "online_lan_ip names no address of this PC's adapters with a gateway" : "no LAN adapter with a gateway");
+        return;
+    }
+    // online_dns_mode = console: the console's own DNS setting is often this PC's InsigniaDNS, at this PC's address;
+    // an Xbox at that address would take its DNS server for itself and never send a query (the Ninja Gaiden port's
+    // review, 2026-12-07). Kept at 10.0.2.15 then, unless online_lan_ip names an address.
+    if (g_cfg.online_dns_console && !named) {
+        logf("[net] online_dns_mode = console: the Xbox stays at 10.0.2.15 (its DNS may be this PC's own address %s)",
+             ip_str(g_pc_ip).c_str());
+        return;
+    }
+    g_guest_ip = g_pc_ip;
+    g_lan_mask = mask;
+    g_lan = g_pc_ip & mask;
+    g_lan_gw = gw_ip;
+    logf("[net] the Xbox takes this PC's LAN address %s/%d (router %s%s): consoles behind one router reach each other",
+         ip_str(g_guest_ip).c_str(), bits, ip_str(g_lan_gw).c_str(), named ? ", online_lan_ip" : "");
 }
 
 // Xbox Live names Insignia's public DNS is for. insignia.live (registration) is deliberately not one of them.
