@@ -12,13 +12,17 @@
 #include "resource.h"
 #include "strings.h"
 
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <windowsx.h>
+#include <iphlpapi.h>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <dwrite_1.h>
 #include <dxgi1_6.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shobjidl.h>
 #include <wincodec.h>
 
@@ -41,8 +45,8 @@ constexpr float kW = 1180, kH = 700, kNavW = 236;
 D2D1_COLOR_F rgb(uint32_t v, float a = 1.0f) { return D2D1::ColorF(v, a); }
 const uint32_t kInk = 0x0b0a0d, kInk3 = 0x2a2630, kBone = 0xece7dd, kAsh = 0xa39c92, kBlood = 0xcf3640, kGold = 0xcfa650;
 
-enum Page { kStart, kInstall, kDisplay, kGraphics, kControls, kSaves, kAbout, kSupport, kPageCount };
-const wchar_t *const kIcons[kPageCount] = {L"\xE768", L"\xE896", L"\xE7F4", L"\xE790", L"\xE7FC", L"\xE74E", L"\xE946", L"\xEB52"};
+enum Page { kStart, kInstall, kDisplay, kGraphics, kControls, kSaves, kOnline, kAbout, kSupport, kPageCount };
+const wchar_t *const kIcons[kPageCount] = {L"\xE768", L"\xE896", L"\xE7F4", L"\xE790", L"\xE7FC", L"\xE74E", L"\xE774", L"\xE946", L"\xEB52"};
 
 // The games, in the switch's order. 1 and 2 Ultimate are on the same disc (the two discs differ in one marker file), so one
 // folder holds both and they share their saves' title and their cache. Each other game has a cache of its own: they keep
@@ -125,14 +129,33 @@ struct App {
     int list_scroll = 0, list_scroll_max = 0; // the open list's first row and its last possible first row
     int drag = 0;         // the slider being dragged (kHitGain, kHitGamma), its value until the button is released
     float drag_value = 1.0f;
+    // the Online page: what the game program found in the chosen files (--online-check), for which files; the network
+    // check's result (made on a thread of its own)
+    std::map<std::string, std::vector<std::string>> online;
+    std::string online_for;
+    std::mutex net_lock;
+    std::wstring net_result;
+    bool net_bad = false, net_busy = false;
+    // the last import from xemu: what came over, was already here or did not fit (or why it failed)
+    std::wstring import_result;
+    bool import_bad = false;
+    // the port's own console: why making one failed; the Insignia Setup Assistant while it runs (it registers it)
+    std::wstring local_result;
+    HANDLE setup_proc = nullptr; // the Setup Assistant or the dashboard (setup_is_dash) while it runs
+    bool setup_is_dash = false;
     // the help panel's text scrolls when it is longer than the panel (which help it is for: a new one starts at the top)
     float help_scroll = 0, help_target = 0, help_max = 0;
     int help_for = 0;
     // the page scrolls when it is taller than the window: where it is, where the wheel sends it (it slides there), and
     // how far it can go (the page's height less the window's, found when it is drawn)
     float page_scroll = 0, scroll_target = 0, page_max = 0;
+    // the InsigniaDNS address being typed in the DNS card's field (digits and dots), and what was found or wrong
+    bool dns_edit = false;
+    std::wstring dns_text, dns_note;
+    bool dns_note_bad = false;
 };
-enum { kAskOverwrite = 1, kAskNonEmpty, kAskDelete, kAskReset, kAskUnsavedStart, kAskUnsavedClose, kAskRestore, kAskImport };
+enum { kAskOverwrite = 1, kAskNonEmpty, kAskDelete, kAskReset, kAskUnsavedStart, kAskUnsavedClose, kAskRestore, kAskImport,
+       kAskNewConsole, kAskRebuildConsole, kAskNgImport };
 App g;
 
 // Hit ids: 0..kPageCount-1 the navigation, then these
@@ -147,6 +170,7 @@ enum {
     kHitCpuMode = 380, kHitPresent = 384, kHitExcl60 = 386, kHitFixedClock = 390,
     kHitCtlTab = 600, kHitPadPorts = 610, kHitPadSwap = 612, kHitKey = 620, kHitPadMap = 700, // + input * 2 + slot; + button * 16 (+ 1 + row: its list)
     kHitWebsite = 490, kHitClearCache = 495, kHitOpenSaves = 500, kHitBackupNow, kHitOpenBackups, kHitImport, kHitRestore = 510,
+    kHitOnline = 520, kHitPickEeprom = 530, kHitPickHdd, kHitImportXemu, kHitNewConsole, kHitRegister, kHitDashboard, kHitRebuildConsole, kHitDnsMode = 540, kHitNetCheck = 545, kHitInsignia, kHitDnsAddr, kHitDnsFind, kHitHelpRegister, kHitNgImport,
     kHitModule = 580, // + an index into kModules
 };
 static_assert(kHitWebsite + 4 <= kHitClearCache && kHitImport < kHitRestore, "button ids overlap");
@@ -209,7 +233,8 @@ const struct {
     {Str::ImportCard, Str::HelpImportCard},
     {Str::KeyboardCard, Str::HelpKeyboard},
     {Str::PadCard, Str::HelpPad},
-    {Str::PortsCard, Str::HelpPorts}
+    {Str::PortsCard, Str::HelpPorts},
+    {Str::DnsCard, Str::HelpDns}
 };
 constexpr int kSettingHelpCount = (int)(sizeof kSettingHelp / sizeof kSettingHelp[0]);
 int help_id(Str label)
@@ -241,6 +266,7 @@ void read_monitor()
 constexpr UINT_PTR kTimerInstall = 1;
 constexpr UINT_PTR kTimerPads = 2; // a pad's page open: the controllers read again
 constexpr UINT_PTR kTimerScroll = 3; // the page sliding to where the wheel sent it
+constexpr UINT_PTR kTimerSetup = 4;  // the Insignia Setup Assistant or the dashboard running: look again at the console when it ends
 struct Hit {
     int id;
     D2D1_RECT_F r;
@@ -777,6 +803,523 @@ void choose_existing()
 {
     std::wstring dir;
     if (!installing() && pick(true, &dir)) set_game_folder(dir);
+}
+
+// --- the Online page -----------------------------------------------------------------------------------------------
+// hayabusa.ini online = 1 with online_eeprom / online_hdd (the xemu files the player registered with Insignia) and
+// online_dns_mode (insignia / insigniadns with online_insigniadns; the older console): the game program's
+// net/online.cpp and net/vnet.cpp, project/docs/09.
+
+std::wstring from_utf8(const std::string &s)
+{
+    std::wstring w(MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0), L'\0');
+    if (!w.empty()) MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], (int)w.size());
+    return w;
+}
+
+std::string to_utf8(const std::wstring &w)
+{
+    std::string s(WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr), '\0');
+    if (!s.empty()) WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], (int)s.size(), nullptr, nullptr);
+    return s;
+}
+
+// What the game program finds in the chosen files (--online-check: whether the EEPROM verifies, the disk has a
+// registered console and which gamertags, the console's DNS setting, whether xemu runs; nothing secret), asked again
+// only when the files change. One "key = value" a line; a key may repeat (account).
+// Runs the game program with the xemu files chosen here (hayabusa.ini online_eeprom / online_hdd, maybe not saved yet)
+// and one of its online options writing "key = value" lines to cache\<name>; those lines, empty if it did not run
+std::map<std::string, std::vector<std::string>> online_tool(const wchar_t *option, const wchar_t *name, DWORD wait_ms)
+{
+    std::map<std::string, std::vector<std::string>> r;
+    std::string ee = port_ini("online_eeprom"), hdd = port_ini("online_hdd");
+    CreateDirectoryW((g.dir + L"\\cache").c_str(), nullptr);
+    std::wstring out = g.dir + L"\\cache\\" + name;
+    DeleteFileW(out.c_str());
+    // the save folder the game will be started with (launch_game): the port's own console is there
+    std::wstring cmd = L"\"" + game_exe() + L"\" --background --hdd \"" + save_hdd() + L"\"";
+    if (!ee.empty()) cmd += L" --online-eeprom \"" + from_utf8(ee) + L"\"";
+    if (!hdd.empty()) cmd += L" --online-hdd \"" + from_utf8(hdd) + L"\"";
+    cmd += std::wstring(L" ") + option + L" \"" + out + L"\" \"" + g.game + L"\""; // option may carry an argument before out
+    STARTUPINFOW si = {sizeof si};
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, g.dir.c_str(), &si, &pi)) return r;
+    WaitForSingleObject(pi.hProcess, wait_ms);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    FILE *f = _wfopen(out.c_str(), L"r");
+    if (!f) return r;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        std::string l = line;
+        size_t eq = l.find(" = ");
+        if (eq == std::string::npos) continue;
+        l.erase(l.find_last_not_of("\r\n") + 1);
+        r[l.substr(0, eq)].push_back(l.substr(eq + 3));
+    }
+    fclose(f);
+    return r;
+}
+
+// The port's own console in the save folder and what the chosen xemu files hold (--online-check: whether the EEPROM
+// verifies, the disk has a registered console and which gamertags, which of them are not here yet, the DNS setting,
+// whether xemu runs; nothing secret), asked again only when the files change or after an import
+void online_check()
+{
+    std::string key = port_ini("online_eeprom") + "|" + port_ini("online_hdd");
+    if (key == g.online_for) return;
+    g.online_for = key;
+    g.online = online_tool(L"--online-check", L"online_check.txt", 10000);
+}
+
+// "Import from xemu": the xemu console's accounts the save folder does not have yet (the game program's
+// --online-import; the first time the console itself). The result stays on the page until the next import.
+void online_import()
+{
+    auto r = online_tool(L"--online-import", L"online_import.txt", 60000);
+    auto names = [&](const char *k) {
+        std::wstring s;
+        for (const std::string &n : r[k]) s += (s.empty() ? L"" : L", ") + from_utf8(n);
+        return s;
+    };
+    g.import_bad = r.empty() || r.count("error");
+    if (r.empty()) g.import_result = std::wstring(S(Str::OnlineImportFailed)) + S(Str::OnlineCheckFailed);
+    else if (r.count("error")) g.import_result = S(Str::OnlineImportFailed) + names("error");
+    else {
+        std::wstring s;
+        auto part = [&](Str label, const char *k) {
+            if (!r.count(k)) return;
+            s += (s.empty() ? L"" : L"\uFF1B") + std::wstring(S(label)) + names(k);
+        };
+        part(Str::OnlineImported, "imported");
+        part(Str::OnlineExists, "exists");
+        part(Str::OnlineFull, "full");
+        part(Str::OnlineDamaged, "damaged");
+        g.import_result = s.empty() ? S(Str::OnlineNothing) : s;
+        g.import_bad = r.count("full") && !r.count("imported");
+    }
+    g.online_for.clear(); // look again: the accounts here changed
+}
+
+// "New console": a console of the port's own in the save folder (the game program's --online-new-console), not yet
+// registered with Insignia; only when there is none (asked first: kAskNewConsole)
+void new_console()
+{
+    auto r = online_tool(L"--online-new-console", L"online_new.txt", 15000);
+    g.local_result.clear();
+    if (!r.count("created")) g.local_result = std::wstring(S(Str::NewConsoleFailed)) + (r.count("error") ? from_utf8(r["error"][0]) : S(Str::OnlineCheckFailed));
+    g.online_for.clear();
+}
+
+// "Rebuild": the console's files damaged or not matching (no import can mend that without xemu): they are kept as
+// *.old in the save folder (an earlier *.old replaced) and a new console is made, to be registered again
+void rebuild_console()
+{
+    std::wstring hdd = save_hdd();
+    for (const wchar_t *f : {L"online_eeprom.bin", L"online_accounts.bin", L"online_accounts.bak", L"online_registered.txt"}) {
+        std::wstring p = hdd + L"\\" + f;
+        if (exists(p)) MoveFileExW(p.c_str(), (p + L".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
+    new_console();
+}
+
+// The Insignia Setup Assistant the player gave (cache\insignia\default.xbe, taken from Insignia-Setup.iso): its title ID
+// is FFFF0002 (the certificate's, at 8)
+std::wstring setup_xbe() { return g.dir + L"\\cache\\insignia\\default.xbe"; }
+bool is_setup_assistant(const std::wstring &xbe)
+{
+    FILE *f = _wfopen(xbe.c_str(), L"rb");
+    if (!f) return false;
+    uint8_t h[0x1000];
+    size_t n = fread(h, 1, sizeof h, f);
+    fclose(f);
+    if (n < 0x180 || memcmp(h, "XBEH", 4)) return false;
+    uint32_t base, cert, id;
+    memcpy(&base, h + 0x104, 4);
+    memcpy(&cert, h + 0x118, 4);
+    if (cert < base || cert - base + 12 > n) return false;
+    memcpy(&id, h + cert - base + 8, 4);
+    return id == 0xFFFF0002;
+}
+
+// "Register": the Insignia Setup Assistant on the port's own console, online (whatever the switch: registering needs
+// the network), with the DNS chosen here; its Register Xbox writes the machine account the console needs (the game
+// program keeps it in the save folder). Asked for once (the ISO or its default.xbe), kept in cache\insignia.
+void register_console()
+{
+    if (g.setup_proc || game_running()) return;
+    g.local_result.clear();
+    std::wstring xbe = setup_xbe();
+    if (!is_setup_assistant(xbe)) {
+        COMDLG_FILTERSPEC spec = {S(Str::InsigniaFilter), L"*.iso;*.xbe"};
+        std::wstring f;
+        if (!pick(false, &f, &spec)) return;
+        std::wstring dir = g.dir + L"\\cache\\insignia";
+        CreateDirectoryW((g.dir + L"\\cache").c_str(), nullptr);
+        CreateDirectoryW(dir.c_str(), nullptr);
+        if (f.size() > 4 && !_wcsicmp(f.c_str() + f.size() - 4, L".xbe")) CopyFileW(f.c_str(), xbe.c_str(), FALSE);
+        else {
+            install::Progress p;
+            install::extract(f, dir, p); // its own files; the check for the game's that follows fails, as it should
+        }
+        if (!is_setup_assistant(xbe)) {
+            DeleteFileW(xbe.c_str());
+            g.local_result = S(Str::NotSetupAssistant);
+            return;
+        }
+    }
+    std::wstring hdd = save_hdd();
+    std::wstring cmd = L"\"" + game_exe() + L"\" --hdd \"" + hdd + L"\" --online --force";
+    std::string mode = port_ini("online_dns_mode"), addr = port_ini("online_insigniadns");
+    if (!mode.empty()) cmd += L" --online-dns-mode " + from_utf8(mode);
+    if (!addr.empty()) cmd += L" --online-insigniadns " + from_utf8(addr);
+    CreateDirectoryW((g.dir + L"\\logs").c_str(), nullptr);
+    cmd += L" --log \"" + g.dir + L"\\logs\\insignia-setup.log\" \"" + xbe + L"\"";
+    STARTUPINFOW si = {sizeof si};
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, g.dir.c_str(), &si, &pi)) return;
+    CloseHandle(pi.hThread);
+    g.setup_proc = pi.hProcess;
+    g.setup_is_dash = false;
+    SetTimer(g.hwnd, kTimerSetup, 500, nullptr);
+}
+
+// "Xbox Live": the Xbox Live dashboard on the port's own console, online, at its XBOX LIVE menu (NETWORK SETUP's
+// connection test makes the machine account; NEW ACCOUNT, ACCOUNT MANAGEMENT). Its files come once from an Xbox hard
+// disk image: xemu's chosen here, else one the player picks (the game program's --online-dash-from checks the build).
+std::string dns_server(bool *pc);
+bool dns_ask(const std::string &server, bool pc, std::wstring *result);
+
+void open_dashboard()
+{
+    if (g.setup_proc || game_running()) return;
+    g.local_result.clear();
+    // Its network test needs the DNS to give Insignia's servers: with a proxy's TUN on, Insignia's public DNS is
+    // captured and the test makes no machine account, though registering worked (HTTPS goes through the proxy)
+    {
+        bool pc = false;
+        std::wstring why;
+        if (dns_ask(dns_server(&pc), pc, &why)) {
+            g.local_result = std::wstring(S(Str::DashNoDns)) + why;
+            return;
+        }
+    }
+    std::wstring hdd = save_hdd();
+    std::wstring xbe = hdd + L"\\Partition2\\xodash\\xonlinedash.xbe";
+    // its sounds are the main dashboard's C:\Audio (silent without them; 2.2.0-2.2.2 did not take them): taken with the
+    // rest, or alone for a dashboard set up before. Asked for once then (an image again); not given, it runs silent.
+    const bool need_files = !exists(xbe);
+    const bool need_audio = !exists(hdd + L"\\Partition2\\Audio\\mainaudio\\Global A Button Select.wav") &&
+                            (need_files || port_ini("online_dash_audio_asked") != "1");
+    if (need_files || need_audio) {
+        std::wstring image = from_utf8(port_ini("online_hdd"));
+        if (!need_files) port_ini_set("online_dash_audio_asked", "1");
+        if (image.empty() || !exists(image)) {
+            // an image, or in a copy of an Xbox's C: (FTP from a real Xbox) its xboxdash.xbe or xodash\xonlinedash.xbe:
+            // the game program takes the three from that folder (net/dashfonts.cpp dash_from_folder)
+            COMDLG_FILTERSPEC spec = {S(Str::DashFilter), L"*.qcow2;*.img;*.bin;*.raw;xboxdash.xbe;xonlinedash.xbe"};
+            if (!pick(false, &image, &spec)) {
+                if (need_files) return;
+                image.clear(); // no sounds this time: open it silent
+            }
+            size_t slash = image.find_last_of(L"\\/");
+            std::wstring name = slash == std::wstring::npos ? image : image.substr(slash + 1);
+            if (!_wcsicmp(name.c_str(), L"xboxdash.xbe")) image.resize(slash);
+            else if (!_wcsicmp(name.c_str(), L"xonlinedash.xbe")) {
+                image.resize(slash);                      // ...\xodash
+                image.resize(image.find_last_of(L"\\/")); // ...: the copy of C:
+            }
+        }
+        auto r = image.empty() ? decltype(online_tool(L"", L"", 0)){}
+                               : online_tool((L"--online-dash-from \"" + image + L"\"").c_str(), L"online_dash.txt", 120000);
+        if (need_files && (!r.count("dashboard") || r["dashboard"][0] != "ok" || !exists(xbe))) {
+            g.local_result = S(Str::DashMissing);
+            return;
+        }
+    }
+    // the launch data of a title asking for its XBOX LIVE menu (LDT_LAUNCH_DASHBOARD 1, reason 0xC; loader kernel/k_misc.cpp
+    // dashboard_open): B at that menu ends the dashboard, back here. With the main dashboard's (type 2, title FFFE0000)
+    // B there did nothing: it would go back to the main dashboard, which the port does not run (a player, 2026-11-05)
+    std::vector<uint8_t> page(4096, 0);
+    uint32_t type = 1, title = 0x54430006, menu = 0xC; // the title: Dead or Alive Ultimate's (any but the dashboard's)
+    memcpy(&page[0], &type, 4);
+    memcpy(&page[4], &title, 4);
+    strcpy((char *)&page[8], "\\Device\\Harddisk0\\Partition2\\XODash;xonlinedash.xbe");
+    memcpy(&page[0x400], &menu, 4);
+    CreateDirectoryW((g.dir + L"\\cache").c_str(), nullptr);
+    std::wstring page_file = g.dir + L"\\cache\\dashboard.launchdata";
+    if (FILE *f = _wfopen(page_file.c_str(), L"wb")) {
+        fwrite(page.data(), 1, page.size(), f);
+        fclose(f);
+    } else return;
+    std::wstring cmd = L"\"" + game_exe() + L"\" --hdd \"" + hdd + L"\" --online";
+    std::string mode = port_ini("online_dns_mode"), addr = port_ini("online_insigniadns");
+    if (!mode.empty()) cmd += L" --online-dns-mode " + from_utf8(mode);
+    if (!addr.empty()) cmd += L" --online-insigniadns " + from_utf8(addr);
+    CreateDirectoryW((g.dir + L"\\logs").c_str(), nullptr);
+    cmd += L" --log \"" + g.dir + L"\\logs\\dashboard.log\" --launch-data \"" + page_file + L"\" \"" + xbe + L"\"";
+    STARTUPINFOW si = {sizeof si};
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, g.dir.c_str(), &si, &pi)) return;
+    CloseHandle(pi.hThread);
+    g.setup_proc = pi.hProcess;
+    g.setup_is_dash = true;
+    SetTimer(g.hwnd, kTimerSetup, 500, nullptr);
+}
+
+std::string online_value(const char *key)
+{
+    auto it = g.online.find(key);
+    return it == g.online.end() || it->second.empty() ? "" : it->second[0];
+}
+
+// The lookups go to a PC running InsigniaDNS: online_dns_mode = insigniadns, or the first launcher's console (the
+// console's manual DNS, which names a PC as well)
+bool dns_by_pc()
+{
+    std::string m = port_ini("online_dns_mode");
+    return m == "insigniadns" || m == "console";
+}
+
+// A dotted IPv4 address, written as Windows writes it back (no "1.2.3", no leading zeros)
+bool ipv4(const std::string &s)
+{
+    in_addr a;
+    char b[16];
+    return inet_pton(AF_INET, s.c_str(), &a) == 1 && inet_ntop(AF_INET, &a, b, sizeof b) && s == b;
+}
+
+// The DNS server the game will ask first: Insignia's (hayabusa.ini online_dns, default 46.101.64.175), with
+// online_dns_mode = insigniadns online_insigniadns (the game program falls back to Insignia's when it is no address),
+// with console the console's first manual server
+std::string dns_server(bool *pc)
+{
+    std::string relay = port_ini("online_dns");
+    if (relay.empty()) relay = "46.101.64.175";
+    std::string mode = port_ini("online_dns_mode"), addr = port_ini("online_insigniadns");
+    *pc = true;
+    if (mode == "insigniadns" && ipv4(addr)) return addr;
+    if (mode == "console" && online_value("dns") == "manual" && !online_value("dns1").empty()) return online_value("dns1");
+    *pc = false;
+    return relay;
+}
+
+// This PC's InsigniaDNS: a program on UDP port 53 at one of the PC's addresses (InsigniaDNS listens on the LAN address
+// only, not on 127.0.0.1: the author's PC, 2026-10-23), else the address of the connection with a gateway (Wi-Fi or
+// Ethernet; a proxy's TUN adapter is neither). Returns whether something listens on port 53.
+bool find_insigniadns(std::string *addr)
+{
+    addr->clear();
+    bool any = false; // a program on 0.0.0.0:53 (every address)
+    char b[16];
+    ULONG size = 0;
+    GetExtendedUdpTable(nullptr, &size, FALSE, AF_INET, UDP_TABLE_OWNER_PID, 0);
+    std::vector<uint8_t> buf(size + 1024);
+    size = (ULONG)buf.size();
+    if (GetExtendedUdpTable(buf.data(), &size, FALSE, AF_INET, UDP_TABLE_OWNER_PID, 0) == NO_ERROR) {
+        const auto *t = (const MIB_UDPTABLE_OWNER_PID *)buf.data();
+        for (DWORD i = 0; i < t->dwNumEntries && addr->empty(); i++) {
+            const MIB_UDPROW_OWNER_PID &r = t->table[i];
+            if (ntohs((u_short)r.dwLocalPort) != 53) continue;
+            in_addr a;
+            a.s_addr = r.dwLocalAddr;
+            if (!r.dwLocalAddr) any = true;
+            else if (ntohl(r.dwLocalAddr) >> 24 != 127 && inet_ntop(AF_INET, &a, b, sizeof b)) *addr = b;
+        }
+    }
+    if (!addr->empty()) return true;
+    const ULONG flags = GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    size = 0;
+    GetAdaptersAddresses(AF_INET, flags, nullptr, nullptr, &size);
+    std::vector<uint64_t> abuf(size / 8 + 1);
+    size = (ULONG)(abuf.size() * 8);
+    auto *ad = (IP_ADAPTER_ADDRESSES *)abuf.data();
+    if (GetAdaptersAddresses(AF_INET, flags, nullptr, ad, &size) == NO_ERROR)
+        for (; ad && addr->empty(); ad = ad->Next) {
+            if (ad->OperStatus != IfOperStatusUp || !ad->FirstGatewayAddress ||
+                (ad->IfType != IF_TYPE_ETHERNET_CSMACD && ad->IfType != IF_TYPE_IEEE80211))
+                continue;
+            for (auto *u = ad->FirstUnicastAddress; u && addr->empty(); u = u->Next) {
+                const auto *sin = (const sockaddr_in *)u->Address.lpSockaddr;
+                if (sin->sin_family == AF_INET && ntohl(sin->sin_addr.s_addr) >> 16 != 0xA9FE &&
+                    inet_ntop(AF_INET, &sin->sin_addr, b, sizeof b))
+                    *addr = b;
+            }
+        }
+    return any && !addr->empty();
+}
+
+// "This PC": the address found goes into the field, with whether InsigniaDNS seems to run
+void dns_find()
+{
+    std::string a;
+    bool found = find_insigniadns(&a);
+    g.dns_edit = false;
+    g.dns_note_bad = !found;
+    if (a.empty()) {
+        g.dns_note = S(Str::DnsFindNone);
+        return;
+    }
+    port_ini_set("online_insigniadns", a);
+    g.dns_note = S(found ? Str::DnsFound : Str::DnsFoundNoListener);
+}
+
+// The field typed in: kept (Enter, a click elsewhere) when it is an address, else what it was stays
+void dns_edit_end(bool keep)
+{
+    if (!g.dns_edit) return;
+    g.dns_edit = false;
+    std::string v = to_utf8(g.dns_text);
+    if (!keep || v == port_ini("online_insigniadns")) return;
+    if (ipv4(v)) {
+        port_ini_set("online_insigniadns", v);
+        g.dns_note.clear();
+    } else {
+        g.dns_note = S(Str::DnsAddrBad);
+        g.dns_note_bad = true;
+    }
+}
+
+// Asks server for AS.XBOXLIVE.COM (the game's first lookup), 3 s at most: what to show, and whether it is a problem
+// (no answer, no address, or a proxy's fake address: 198.18.0.0/15, TUN mode)
+bool dns_ask(const std::string &server, bool pc, std::wstring *result);
+
+// Check network: dns_ask on a thread of its own
+void net_check()
+{
+    if (g.net_busy) return;
+    bool pc = false;
+    std::string server = dns_server(&pc);
+    g.net_busy = true;
+    {
+        std::lock_guard<std::mutex> l(g.net_lock);
+        g.net_result = S(Str::NetChecking);
+        g.net_bad = false;
+    }
+    std::thread([server, pc] {
+        std::wstring result;
+        bool bad = dns_ask(server, pc, &result);
+        {
+            std::lock_guard<std::mutex> l(g.net_lock);
+            g.net_result = result;
+            g.net_bad = bad;
+        }
+        g.net_busy = false;
+        InvalidateRect(g.hwnd, nullptr, FALSE);
+    }).detach();
+}
+
+bool dns_ask(const std::string &server, bool pc, std::wstring *out)
+{
+    {
+        WSADATA wd;
+        WSAStartup(MAKEWORD(2, 2), &wd);
+        uint8_t q[64] = {0x4E, 0x47, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0}; // id "NG", recursion desired, one question
+        size_t n = 12;
+        for (const char *label : {"AS", "XBOXLIVE", "COM"}) {
+            q[n++] = (uint8_t)strlen(label);
+            memcpy(q + n, label, strlen(label));
+            n += strlen(label);
+        }
+        q[n++] = 0;
+        const uint8_t tail[4] = {0, 1, 0, 1}; // type A, class IN
+        memcpy(q + n, tail, 4);
+        n += 4;
+        SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        DWORD timeout = 3000;
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof timeout);
+        sockaddr_in to = {};
+        to.sin_family = AF_INET;
+        to.sin_port = htons(53);
+        inet_pton(AF_INET, server.c_str(), &to.sin_addr);
+        uint8_t r[512];
+        int got = sendto(s, (const char *)q, (int)n, 0, (sockaddr *)&to, sizeof to) > 0 ? recv(s, (char *)r, sizeof r, 0) : -1;
+        closesocket(s);
+        std::string addr; // the first address in the answer
+        if (got > 12 && r[0] == 0x4E && r[1] == 0x47) {
+            int answers = r[6] << 8 | r[7];
+            size_t i = 12;
+            while (i < (size_t)got && r[i]) i += r[i] >= 0xC0 ? 2 : 1 + r[i];
+            i += 5; // the name's end, type, class
+            for (int k = 0; k < answers && addr.empty() && i + 12 <= (size_t)got; k++) {
+                if (r[i] >= 0xC0) i += 2;
+                else {
+                    while (i < (size_t)got && r[i]) i += 1 + r[i];
+                    i++;
+                }
+                if (i + 10 > (size_t)got) break;
+                int type = r[i] << 8 | r[i + 1], len = r[i + 8] << 8 | r[i + 9];
+                if (type == 1 && len == 4 && i + 14 <= (size_t)got) {
+                    char b[16];
+                    snprintf(b, sizeof b, "%u.%u.%u.%u", r[i + 10], r[i + 11], r[i + 12], r[i + 13]);
+                    addr = b;
+                }
+                i += 10 + len;
+            }
+        }
+        std::wstring w_server = from_utf8(server), w_addr = from_utf8(addr), result;
+        bool bad = true;
+        wchar_t b[256];
+        if (got <= 0) {
+            swprintf(b, 256, S(pc ? Str::NetSilentPc : Str::NetSilent), w_server.c_str());
+            result = b;
+        } else if (addr.empty()) {
+            result = S(Str::NetNoAddr);
+        } else if (addr.rfind("198.18.", 0) == 0 || addr.rfind("198.19.", 0) == 0) {
+            swprintf(b, 256, S(Str::NetFake), w_addr.c_str());
+            result = b;
+        } else {
+            result = S(Str::NetOk) + w_addr + L"  (" + w_server + L")";
+            bad = false;
+        }
+        *out = result;
+        return bad;
+    }
+}
+
+// "From Black": the Ninja Gaiden Black port's console (its save folder's online_eeprom.bin, online_accounts.bin and the
+// Setup Assistant's online_registered.txt) copied into this save folder, with its Xbox Live dashboard (Partition2) when
+// there is none here; only when this save folder has no console (asked first: kAskNgImport). Nothing there changes. Both
+// are then one console: the player is told not to go online in both at once.
+void ng_import(const std::wstring &dir)
+{
+    g.local_result.clear();
+    std::wstring src = exists(dir + L"\\online_eeprom.bin") ? dir : dir + L"\\savedata"; // its save folder, or the port's folder
+    if (!exists(src + L"\\online_eeprom.bin") || !exists(src + L"\\online_accounts.bin")) {
+        g.local_result = S(Str::NgImportNone);
+        return;
+    }
+    const std::wstring hdd = save_hdd();
+    SHCreateDirectoryExW(nullptr, hdd.c_str(), nullptr);
+    bool ok = true;
+    for (const wchar_t *f : {L"online_eeprom.bin", L"online_accounts.bin", L"online_registered.txt"})
+        if (exists(src + L"\\" + f)) ok = CopyFileW((src + L"\\" + f).c_str(), (hdd + L"\\" + f).c_str(), TRUE) && ok; // never over one here
+    if (ok && !exists(hdd + L"\\Partition2\\xodash\\xonlinedash.xbe") && exists(src + L"\\Partition2\\xodash\\xonlinedash.xbe")) {
+        SHCreateDirectoryExW(nullptr, (hdd + L"\\Partition2").c_str(), nullptr);
+        for (const wchar_t *f : {L"xodash", L"fonts", L"Audio", L"xboxdash.xbe"}) {
+            std::wstring from = src + L"\\Partition2\\" + f;
+            if (!exists(from)) continue;
+            from.push_back(L'\0'); // SHFileOperation's lists end with two nulls
+            std::wstring to = hdd + L"\\Partition2";
+            to.push_back(L'\0');
+            SHFILEOPSTRUCTW op = {};
+            op.wFunc = FO_COPY;
+            op.pFrom = from.c_str();
+            op.pTo = to.c_str();
+            op.fFlags = FOF_NOCONFIRMATION | FOF_NOCONFIRMMKDIR | FOF_NOERRORUI | FOF_SILENT;
+            if (SHFileOperationW(&op) != 0 || op.fAnyOperationsAborted) ok = false;
+        }
+    }
+    if (!ok) g.local_result = S(Str::NgImportFailed);
+    g.online_for.clear(); // look again: there is a console here now
+}
+
+// Dead or Alive Ultimate's title update on the hard disk (TDATA\54430006\$u, installed by the game's update.xbe when
+// Insignia asks for it at the first sign-in; the loader runs it instead of the disc's programs: build_profile.h kTitleUpdates)
+bool title_update_installed()
+{
+    const std::wstring u = save_hdd() + L"\\Partition1\\TDATA\\54430006\\$u\\";
+    return exists(u + L"doa2.xbe") && exists(u + L"doa1.xbe");
 }
 
 // --- resources --------------------------------------------------------------------------------------------------
@@ -1327,13 +1870,17 @@ struct Painter {
                   : g.ask == kAskReset   ? Str::ResetTitle
                                          : Str::AskDeleteTitle;
         Str body = g.ask == kAskOverwrite ? Str::AskOverwrite : g.ask == kAskNonEmpty ? Str::AskNonEmpty
-                 : g.ask == kAskReset     ? (g.page == kDisplay ? Str::ResetDisplay : g.page == kControls ? Str::ResetControls : Str::ResetGraphics)
+                 : g.ask == kAskReset     ? (g.page == kDisplay ? Str::ResetDisplay : g.page == kControls ? Str::ResetControls
+                                           : g.page == kOnline ? Str::ResetOnline : Str::ResetGraphics)
                  : g.ask == kAskUnsavedStart ? Str::UnsavedStart
                  : g.ask == kAskUnsavedClose ? Str::UnsavedClose
                                           : Str::DeleteConfirm;
         if (g.ask == kAskUnsavedStart || g.ask == kAskUnsavedClose) title = Str::UnsavedTitle;
         if (g.ask == kAskRestore) title = Str::AskRestoreTitle, body = Str::AskRestore;
         if (g.ask == kAskImport) title = Str::ImportCard, body = Str::AskImport;
+        if (g.ask == kAskNewConsole) title = Str::AskNewConsoleTitle, body = Str::AskNewConsole;
+        if (g.ask == kAskRebuildConsole) title = Str::AskRebuildTitle, body = Str::AskRebuild;
+        if (g.ask == kAskNgImport) title = Str::AskNgImportTitle, body = Str::AskNgImport;
         std::wstring body_text = S(body);
         const float pw = 560, ph = 300, px = (kW - pw) / 2, py = (kH - ph) / 2;
         D2D1_RECT_F p = {px, py, px + pw, py + ph};
@@ -1367,9 +1914,11 @@ struct Painter {
         fill({0, 0, kW, kH}, kInk, 0.72f);
         g_hits.push_back({kHitHelpClose, {0, 0, kW, kH}}); // a click outside the panel closes it (the panel's own hits come later)
         bool image = g.help == kHitHelpImage, setting = g.help >= kHitHelpSet && g.help < kHitHelpSet + kSettingHelpCount;
-        Str title = setting ? kSettingHelp[g.help - kHitHelpSet].label : image ? Str::FromImage : Str::InstalledGame;
-        Str body_text = setting ? kSettingHelp[g.help - kHitHelpSet].help : image ? Str::HelpFromImage : Str::HelpInstalled;
-        const float pw = 640.0f, ph = 460.0f, px = (kW - pw) / 2, py = (kH - ph) / 2;
+        bool reg = g.help == kHitHelpRegister; // the registration steps: a larger panel
+        bool big = reg || (setting && kSettingHelp[g.help - kHitHelpSet].label == Str::DnsCard); // so is DNS's
+        Str title = setting ? kSettingHelp[g.help - kHitHelpSet].label : image ? Str::FromImage : reg ? Str::RegisterTitle : Str::InstalledGame;
+        Str body_text = setting ? kSettingHelp[g.help - kHitHelpSet].help : image ? Str::HelpFromImage : reg ? Str::HelpRegister : Str::HelpInstalled;
+        const float pw = big ? 820.0f : 640.0f, ph = big ? 640.0f : 460.0f, px = (kW - pw) / 2, py = (kH - ph) / 2;
         D2D1_RECT_F p = {px, py, px + pw, py + ph};
         fill(p, 0x16141a, 0.98f, 6);
         stroke(p, kInk3, 1.0f, 6);
@@ -2082,6 +2631,186 @@ struct Painter {
         }
     }
 
+    // Online: the switch, the registered console's files, DNS and a network check, how to sign in (black.ini online*)
+    void online_page()
+    {
+        online_check();
+        D2D1_RECT_F c;
+        // the console card: the switch, the console, then its gamertags one a row (8 at most)
+        auto it_acc = g.online.find("local_account");
+        size_t n_acc = it_acc == g.online.end() ? 0 : it_acc->second.size();
+        bool local_ok = online_value("local") == "ok";
+        float y = settings_page(Str::NavOnline, Str::OnlineCard, 2 + (local_ok ? (int)std::max<size_t>(n_acc, 1) : 0), &c);
+        const float lx = c.left + 26, cx = c.left + 210, right = c.right - 26, bw = 120;
+        auto label = [&](Str s) { text(S(s), {lx, y, cx - 10, y + 30}, 13.5f, kAsh); };
+        auto path_row = [&](Str s, const char *key, int hit) {
+            label(s);
+            std::string v = port_ini(key);
+            text(v.empty() ? std::wstring(S(Str::NotChosen)) : from_utf8(v), {cx, y, right - bw - 12, y + 30}, 13.5f,
+                 v.empty() ? kAsh : kBone, v.empty() ? 0.7f : 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING,
+                 0.0f, true);
+            button(hit, {right - bw, y, right, y + 30}, S(Str::ChooseFile), false);
+            y += 40;
+        };
+        label(Str::OnlineSwitch);
+        segmented(kHitOnline, cx, y, {S(Str::On), S(Str::Off)}, port_ini("online") == "1" ? 0 : 1, 72);
+        y += 40;
+        auto names = [&](const char *k) {
+            std::wstring s;
+            auto it = g.online.find(k);
+            if (it != g.online.end())
+                for (size_t i = 0; i < it->second.size(); i++) s += (i ? L", " : L"") + from_utf8(it->second[i]);
+            return s;
+        };
+        // the port's own console, what the game uses: registered and its gamertags, or what to do
+        label(Str::OnlineLocal);
+        {
+            std::string local = online_value("local");
+            std::wstring st;
+            bool good = false;
+            if (g.online.empty()) st = S(Str::OnlineCheckFailed);
+            else if (local == "none" || local.empty()) st = S(Str::OnlineLocalNone);
+            else if (local == "other") st = S(Str::OnlineLocalOther);
+            else if (local != "ok") st = S(Str::OnlineLocalBad);
+            else if (online_value("local_registered") != "1")
+                st = S(online_value("local_insignia") == "1" ? Str::OnlineLocalRegistered : Str::OnlineLocalNotReg);
+            else st = S(Str::OnlineLocalOk), good = true;
+            // xemu running matters only for the console that came from it (one console must not sign in twice)
+            bool xemu_runs = online_value("xemu") == "1" && online_value("same_console") == "1";
+            if (good && xemu_runs) st = S(Str::OnlineXemu), good = false;
+            // None yet but xemu's registered console chosen below (a player from before 2.2): the game imports it at its
+            // first online start, so no New console here (a new one would stop that and need registering)
+            bool will_import = online_value("eeprom") == "ok" && online_value("hdd") == "ok" && online_value("registered") == "1";
+            // its buttons: New console when there is none; with one, Register while Insignia has not said yes (the
+            // registration steps: the Setup Assistant, then the dashboard's network test) and the Xbox Live dashboard;
+            // Rebuild for a console whose files are damaged or do not match
+            bool none = !g.online.empty() && (local == "none" || local.empty()), ok = local == "ok";
+            bool broken = !g.online.empty() && !none && !ok;
+            if (none && will_import) st = S(Str::OnlineLocalWillImport);
+            bool unreg = ok && online_value("local_registered") != "1";
+            bool show_register = unreg && online_value("local_insignia") != "1";
+            const float dw = 140; // the dashboard's button
+            bool show_new = none && !will_import;
+            float text_right = show_new ? right - 2 * bw - 22 : broken ? right - bw - 12 : ok ? right - dw - 12 - (show_register ? bw + 10 : 0) : right;
+            bool busy = g.setup_proc != nullptr;
+            if (busy) st = S(g.setup_is_dash ? Str::DashRunning : Str::RegisterRunning), good = true;
+            if (!g.local_result.empty()) st = g.local_result, good = false;
+            text(st, {cx, y, text_right, y + 30}, 13, good ? kGold : !g.local_result.empty() ? kBlood : none ? kAsh : unreg ? kBone : kBlood,
+                 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+            bool can = !busy && !xemu_runs && !game_running();
+            if (show_new) {
+                button(kHitNgImport, {right - 2 * bw - 10, y, right - bw - 10, y + 30}, S(Str::NgImport), false, can);
+                button(kHitNewConsole, {right - bw, y, right, y + 30}, S(Str::NewConsole), false, can);
+            }
+            if (broken) button(kHitRebuildConsole, {right - bw, y, right, y + 30}, S(Str::RebuildConsole), false, can);
+            if (ok) {
+                if (show_register) button(kHitRegister, {right - dw - 10 - bw, y, right - dw - 10, y + 30}, S(Str::RegisterConsole), can, can);
+                button(kHitDashboard, {right - dw, y, right, y + 30}, S(Str::OpenDashboard), false, can);
+            }
+        }
+        y += 40;
+        if (local_ok) { // its gamertags, or how to make one
+            label(Str::OnlineAccountsRow);
+            if (!n_acc) {
+                text(S(Str::OnlineNoGamertag), {cx, y, right, y + 30}, 13, kAsh, 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
+                     DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+                y += 40;
+            }
+            for (size_t i = 0; i < n_acc; i++) {
+                text(L"\u2022  " + from_utf8(it_acc->second[i]), {cx, y, right, y + 30}, 13.5f, kBone, 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
+                     nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+                y += 40;
+            }
+        }
+
+        // importing from xemu: its files and what they hold (only for a console registered in xemu)
+        D2D1_RECT_F cx2 = {c.left, c.bottom + 12, c.right, c.bottom + 12 + 50 + 3 * 40 + 8};
+        y = card(cx2, S(Str::OnlineXemuCard));
+        path_row(Str::OnlineEeprom, "online_eeprom", kHitPickEeprom);
+        path_row(Str::OnlineHdd, "online_hdd", kHitPickHdd);
+        label(Str::OnlineStatus);
+        // the xemu console: what is wrong first, else valid, its gamertags and which are not here yet; the import's
+        // result in its place once there is one
+        std::wstring st;
+        bool good = false, can_import = false;
+        std::string ee = online_value("eeprom"), hdd = online_value("hdd");
+        bool none = port_ini("online_eeprom").empty() || port_ini("online_hdd").empty();
+        if (none) st = S(online_value("local") == "ok" ? Str::OnlineXemuOptional : Str::OnlineFilesNone);
+        else if (g.online.empty()) st = S(Str::OnlineCheckFailed);
+        else if (ee == "unreadable") st = S(Str::OnlineEepromUnreadable);
+        else if (ee != "ok") st = S(Str::OnlineEepromBad);
+        else if (hdd != "ok") st = S(Str::OnlineHddBad) + from_utf8(hdd);
+        else if (online_value("registered") != "1") st = S(Str::OnlineNotRegistered);
+        else {
+            st = S(Str::OnlineXemuOk);
+            if (g.online.count("importable")) { // another console's accounts move onto this one (re-encrypted: loader net/online.cpp)
+                st += S(Str::OnlineImportable) + names("importable"), can_import = true;
+                if (online_value("same_console") == "0") st += S(Str::OnlineOtherConsole);
+            }
+            else if (g.online.count("account")) st = S(Str::OnlineAllHere);
+            can_import = can_import || online_value("local") != "ok"; // the console itself comes over the first time
+            good = true;
+        }
+        if (good && online_value("xemu") == "1") st = S(Str::OnlineXemu), good = false, can_import = false;
+        bool show_import = !g.import_result.empty();
+        if (show_import) st = g.import_result;
+        text(st, {cx, y, right - bw - 12, y + 30}, 13,
+             show_import ? (g.import_bad ? kBlood : kGold) : good ? kGold : none ? kAsh : kBlood, 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
+             nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+        button(kHitImportXemu, {right - bw, y, right, y + 30}, S(Str::OnlineImport), can_import, can_import);
+
+        // DNS
+        bool pc = dns_by_pc(); // a row more: the InsigniaDNS address
+        D2D1_RECT_F c2 = {c.left, cx2.bottom + 12, c.right, cx2.bottom + 12 + 50 + (pc ? 4 : 3) * 40 + 8};
+        y = card(c2, S(Str::DnsCard), help_id(Str::DnsCard));
+        // the DNS the game will use, as chosen below (not the console's own setting: the port redirects every lookup)
+        label(Str::DnsConsole);
+        bool by_pc = false;
+        std::wstring server = from_utf8(dns_server(&by_pc));
+        bool no_addr = !by_pc && port_ini("online_dns_mode") == "insigniadns"; // the game falls back to Insignia's
+        Str whose = no_addr ? Str::DnsFallback : !by_pc ? Str::DnsInsigniaOwn
+                  : port_ini("online_dns_mode") == "console" ? Str::DnsLegacy : Str::DnsPc;
+        text(S(by_pc ? Str::DnsManual : Str::DnsAuto) + server + S(whose), {cx, y, right, y + 30}, 13.5f, no_addr ? kBlood : kBone);
+        y += 40;
+        label(Str::DnsMode);
+        segmented(kHitDnsMode, cx, y, {S(Str::DnsInsignia), S(Str::DnsByConsole)}, pc ? 1 : 0, 170);
+        text(S(pc ? Str::DnsConsoleNote : Str::DnsInsigniaNote), {cx + 2 * 176 + 10, y - 4, right, y + 34}, 12, kAsh, 0.8f);
+        y += 40;
+        if (pc) { // the address, typed (WM_CHAR) or found on this PC
+            label(Str::DnsAddr);
+            D2D1_RECT_F f = {cx, y, cx + 200, y + 30};
+            g_hits.push_back({kHitDnsAddr, f});
+            std::string addr = port_ini("online_insigniadns");
+            fill(f, kInk, 0.9f);
+            stroke(f, g.dns_edit ? kGold : g.hover == kHitDnsAddr ? kAsh : kInk3);
+            bool hint = !g.dns_edit && addr.empty();
+            text(g.dns_edit ? g.dns_text + L"\u258F" : hint ? std::wstring(S(Str::DnsAddrHint)) : from_utf8(addr),
+                 {f.left + 10, f.top, f.right - 6, f.bottom}, 13.5f, hint ? kAsh : kBone, hint ? 0.7f : 1.0f);
+            button(kHitDnsFind, {cx + 212, y, cx + 212 + 100, y + 30}, S(Str::DnsFind), false);
+            if (!g.dns_note.empty())
+                text(g.dns_note, {cx + 324, y - 5, right, y + 35}, 12, g.dns_note_bad ? kBlood : kGold);
+            y += 40;
+        }
+        button(kHitNetCheck, {cx, y, cx + 170, y + 30}, S(Str::NetCheck), false, !g.net_busy);
+        {
+            std::lock_guard<std::mutex> l(g.net_lock);
+            if (!g.net_result.empty())
+                text(g.net_result, {cx + 182, y - 5, right, y + 35}, 12.5f, g.net_busy ? kAsh : g.net_bad ? kBlood : kGold);
+        }
+
+        // how to sign in
+        D2D1_RECT_F c3 = {c.left, c2.bottom + 12, c.right, c2.bottom + 12 + 50 + 48 + 48};
+        y = card(c3, S(Str::LoginCard));
+        text(S(Str::LoginHow), {lx, y - 6, right - 300, y + 42}, 12.5f, kBone, 0.9f);
+        button(kHitHelpRegister, {right - 280, y + 2, right - 152, y + 32}, S(Str::RegisterSteps), false);
+        button(kHitInsignia, {right - 140, y + 2, right, y + 32}, S(Str::InsigniaSite), false);
+        y += 48;
+        label(Str::TuRow);
+        bool tu = title_update_installed();
+        text(S(tu ? Str::TuInstalled : Str::TuMissing), {cx, y - 5, right, y + 35}, 12.5f, tu ? kGold : kAsh, 1.0f,
+             DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+    }
+
     void about_page()
     {
         const float x = kNavW + 56, w = 800, lx = x + 26, vx = x + 150;
@@ -2185,6 +2914,7 @@ struct Painter {
         else if (g.page == kDisplay) display_page();
         else if (g.page == kGraphics) graphics_page();
         else if (g.page == kSaves) saves_page();
+        else if (g.page == kOnline) online_page();
         else if (g.page == kAbout) about_page();
         else if (g.page == kSupport) support_page();
         else controls_page();
@@ -2420,6 +3150,9 @@ void reset_page(Page p)
             for (int b = 0; b < keys::kButtons; b++) port_ini_set((std::string(kPadPrefix[p]) + keys::input_ini(b)).c_str(), keys::input_ini(b));
         port_ini_set("pad_ports", "1");
         port_ini_set("pad_swap", "0");
+    } else if (p == kOnline) { // the chosen files and the console stay
+        port_ini_set("online", "0");
+        port_ini_set("online_dns_mode", "insignia");
     }
 }
 
@@ -2551,6 +3284,28 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         break;
+    case WM_CHAR: // the InsigniaDNS address being typed: digits and dots; Enter keeps it, Esc drops it, Ctrl+V pastes
+        if (g.dns_edit) {
+            auto add = [](wchar_t c) {
+                if (((c >= L'0' && c <= L'9') || c == L'.') && g.dns_text.size() < 15) g.dns_text += c;
+            };
+            wchar_t c = (wchar_t)wp;
+            if (c == L'\r') dns_edit_end(true);
+            else if (c == 27) dns_edit_end(false);
+            else if (c == L'\b') {
+                if (!g.dns_text.empty()) g.dns_text.pop_back();
+            } else if (c == 22 && OpenClipboard(h)) {
+                if (HANDLE d = GetClipboardData(CF_UNICODETEXT))
+                    if (const wchar_t *p = (const wchar_t *)GlobalLock(d)) {
+                        for (; *p; p++) add(*p);
+                        GlobalUnlock(d);
+                    }
+                CloseClipboard();
+            } else add(c);
+            InvalidateRect(h, nullptr, FALSE);
+            return 0;
+        }
+        break;
     case WM_LBUTTONUP: {
         if (g.capture >= 0 && !g.drag) { // a click elsewhere cancels a waiting key box
             int cid = hit_at(GET_X_LPARAM(lp) * scale, GET_Y_LPARAM(lp) * scale);
@@ -2566,6 +3321,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         int id = hit_at(GET_X_LPARAM(lp) * scale, GET_Y_LPARAM(lp) * scale);
+        if (id != kHitDnsAddr) dns_edit_end(true); // a click elsewhere ends the typing
         if (g.help) { // the panel is modal: it only closes
             if (id == kHitHelpClose) g.help = 0;
             InvalidateRect(h, nullptr, FALSE);
@@ -2625,6 +3381,12 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 if (ask == kAskRestore || ask == kAskImport) saves_action(ask);
                 else if (ask == kAskDelete) delete_image();
                 else if (ask == kAskReset) reset_page(g.page);
+                else if (ask == kAskNewConsole) new_console();
+                else if (ask == kAskRebuildConsole) rebuild_console();
+                else if (ask == kAskNgImport) {
+                    std::wstring dir;
+                    if (pick(true, &dir)) ng_import(dir);
+                }
                 else start_install();
             }
             InvalidateRect(h, nullptr, FALSE);
@@ -2714,6 +3476,37 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             port_ini_set("audio_dts", k >= 2 ? "1" : "0");
         }
         else if (id >= kHitHud && id < kHitHud + 2) port_ini_set("perfhud", id == kHitHud ? "1" : "0");
+        else if (id >= kHitOnline && id < kHitOnline + 2) port_ini_set("online", id == kHitOnline ? "1" : "0");
+        else if (id >= kHitDnsMode && id < kHitDnsMode + 2) {
+            port_ini_set("online_dns_mode", id == kHitDnsMode ? "insignia" : "insigniadns");
+            if (id != kHitDnsMode && port_ini("online_insigniadns").empty()) dns_find(); // first time: this PC's
+        }
+        else if (id == kHitDnsAddr && !g.dns_edit) {
+            g.dns_edit = true;
+            g.dns_text = from_utf8(port_ini("online_insigniadns"));
+            g.dns_note.clear();
+            SetFocus(h);
+        }
+        else if (id == kHitDnsFind) dns_find();
+        else if (id == kHitPickEeprom || id == kHitPickHdd) {
+            COMDLG_FILTERSPEC spec = {S(Str::OnlineFilter), id == kHitPickEeprom ? L"*.bin;*.rom" : L"*.qcow2;*.img;*.bin"};
+            std::wstring f;
+            if (pick(false, &f, &spec)) {
+                port_ini_set(id == kHitPickEeprom ? "online_eeprom" : "online_hdd", to_utf8(f));
+                g.import_result.clear(); // it was about the files before
+            }
+        }
+        else if (id == kHitNetCheck) net_check();
+        else if (id == kHitNewConsole) g.ask = kAskNewConsole;
+        else if (id == kHitRebuildConsole) g.ask = kAskRebuildConsole;
+        else if (id == kHitNgImport) g.ask = kAskNgImport;
+        else if (id == kHitRegister) register_console();
+        else if (id == kHitDashboard) open_dashboard();
+        else if (id == kHitImportXemu) {
+            SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+            online_import();
+        }
+        else if (id == kHitInsignia) ShellExecuteW(h, L"open", L"https://insignia.live/", nullptr, nullptr, SW_SHOWNORMAL);
         else if (id == kHitGpu || id == kHitResList || id == kHitMode || id == kHitAspect || id == kHitWin || id == kHitAniso || id == kHitAa || id == kHitSysLang || id == kHitShadow) {
             g.list_open = id;
             g.list_scroll = g.list_scroll_max = 0;
@@ -2728,6 +3521,16 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (wp == kTimerInstall && !installing()) install_finished();
+        if (wp == kTimerSetup && g.setup_proc && WaitForSingleObject(g.setup_proc, 0) == WAIT_OBJECT_0) {
+            CloseHandle(g.setup_proc); // the Setup Assistant ended: what it registered shows now
+            g.setup_proc = nullptr;
+            KillTimer(h, kTimerSetup);
+            g.online_for.clear();
+            online_check();
+            // the dashboard closed and the console still has no machine account: its network test did not get through
+            if (g.setup_is_dash && online_value("local") == "ok" && online_value("local_registered") != "1")
+                g.local_result = S(Str::DashNoMachine);
+        }
         if (wp == kTimerScroll) { // a third of the way each tick: quick at first, then settling
             float d = g.scroll_target - g.page_scroll, e = g.help_target - g.help_scroll;
             g.page_scroll = std::fabs(d) < 0.5f ? g.scroll_target : g.page_scroll + d * 0.33f;
@@ -2890,6 +3693,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
             ini_set(L"module", keep);
         }
         if (!wcscmp(argv[i], L"--lang") && i + 1 < argc) g_lang = !wcscmp(argv[i + 1], L"en") ? Lang::En : Lang::Zh;
+        if (!wcscmp(argv[i], L"--ng-import") && i + 1 < argc) ng_import(argv[i + 1]); // tests: From Black with this folder
         if (!wcscmp(argv[i], L"--scroll") && i + 1 < argc) g.page_scroll = g.scroll_target = (float)_wtof(argv[i + 1]); // with --snap: the page scrolled down
         if (!wcscmp(argv[i], L"--help-scroll") && i + 1 < argc) g.help_for = g.help, g.help_scroll = g.help_target = (float)_wtof(argv[i + 1]); // with --snap, after --show-help
         if (!wcscmp(argv[i], L"--mouse") && i + 2 < argc) g.mouse_x = (float)_wtof(argv[i + 1]), g.mouse_y = (float)_wtof(argv[i + 2]); // with --snap: the mouse there (a cut text's tip)
@@ -2898,9 +3702,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     }
     if (g_lang == Lang::Zh && !zh_font()) g_lang = Lang::En; // no Chinese font (Wine on Linux): English, not boxes
     check_game();
-    for (int i = 1; i < argc; i++)
+    for (int i = 1; i < argc; i++) {
         if (!wcscmp(argv[i], L"--snap") && i + 1 < argc)
             return snap(argv[i + 1], i + 2 < argc && argv[i + 2][0] != L'-' ? _wtoi(argv[i + 2]) : 0);
+        if (!wcscmp(argv[i], L"--play")) { // tests: Play pressed, with the saved settings; the game takes over
+            launch_game();
+            return 0;
+        }
+    }
 
     WNDCLASSEXW wc = {sizeof wc};
     wc.lpfnWndProc = wndproc;

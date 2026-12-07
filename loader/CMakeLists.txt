@@ -242,7 +242,7 @@ ngb_version_info(launcher_doa VFT_APP "Dead or Alive PC Launcher" "Dead or Alive
 target_compile_definitions(launcher_doa PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00
   WINVER=0x0A00 GAME_VERSION="${DOA_VERSION_STRING}")
 target_compile_options(launcher_doa PRIVATE /W3 /utf-8 /EHsc)
-target_link_libraries(launcher_doa PRIVATE d2d1 dwrite windowscodecs ole32 shell32 user32 advapi32 bcrypt dxgi SDL3::SDL3-static)
+target_link_libraries(launcher_doa PRIVATE d2d1 dwrite windowscodecs ole32 shell32 user32 advapi32 bcrypt dxgi ws2_32 iphlpapi SDL3::SDL3-static)
 if(DOA_ICON AND EXISTS "${DOA_ICON}")
   target_sources(launcher_doa PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/doa_icon.rc")
 endif()

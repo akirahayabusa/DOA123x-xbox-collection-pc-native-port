@@ -14,6 +14,7 @@
 #include "net/dashfonts.h"
 #include "net/nvnet.h"
 #include "sha1.h"
+#include "xbe.h"
 
 #include <bcrypt.h>
 #include <shlobj.h>
@@ -792,6 +793,14 @@ bool online_init()
         g_off_reason = std::wstring(L"联网未开启：") + player;
         return false;
     };
+    // A game without the network library (Dead or Alive 3, Xtreme Beach Volleyball): nothing to go online with, and
+    // the switch is the player's for all games sharing the settings file. Quietly off, no note in the window. Only for
+    // known builds: the Insignia Setup Assistant (nxdk, its own network stack) has no XNET section and needs the
+    // console's keys (r205: "All-zero HDD keys are not supported" when this held for it).
+    if (g_cfg.known_build && !running_xbe_section("XNET")) {
+        logc("online: off (this program has no XNET library: no online play in it)");
+        return false;
+    }
     // One console identity must not be on Xbox Live twice: xemu running the same console (the one the port's was
     // imported from) would be logged off by this, or log this off. A console made in the port is not xemu's.
     const bool xemu_runs = process_running(L"xemu.exe");

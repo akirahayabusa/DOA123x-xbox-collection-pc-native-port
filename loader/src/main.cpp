@@ -323,6 +323,10 @@ bool parse_args()
             if (!next(g_cfg.online_insigniadns)) return false;
             settings_mark_cli("online_insigniadns");
         }
+        else if (a == L"--online-lan-ip") {
+            if (!next(g_cfg.online_lan_ip)) return false;
+            settings_mark_cli("online_lan_ip");
+        }
         else if (a == L"--multicore") { g_cfg.multicore = true; settings_mark_cli("multicore"); }
         else if (a == L"--set" && i + 1 < argc) settings_cli_set(narrow(argv[++i])); // a black.ini line, e.g. --set shadowsoft=0 (tests)
         else if (a == L"--msaa" && i + 1 < argc) { g_cfg.msaa = std::clamp(_wtoi(argv[++i]), 0, 16); settings_mark_cli("msaa"); }
