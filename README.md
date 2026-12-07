@@ -18,34 +18,65 @@
 
 ## 截图
 
-在本移植里运行时截的图，2880×1440 渲染后缩小。死或生 1 终极版是 4:3 游戏。
+在本移植里运行时截的图。单机画面是 2880×1440 渲染后缩小。
+
+**死或生 1 终极版**（4:3）
+
+街机模式 · 百人组手
 
 <p>
-<img src="docs/screenshots/doa/doa1_arcade.jpg" alt="死或生 1 终极版 街机模式" width="42.6%">
-<img src="docs/screenshots/doa/doa2_story.jpg" alt="死或生 2 终极版 剧情模式" width="56.8%">
-</p>
-<p>
-<img src="docs/screenshots/doa/doa2_tag.jpg" alt="死或生 2 终极版 TAG 对战" width="49.6%">
-<img src="docs/screenshots/doa/doa3_story.jpg" alt="死或生 3 剧情模式" width="49.6%">
-</p>
-<p>
-<img src="docs/screenshots/doa/doa3_stage.jpg" alt="死或生 3 场地" width="49.6%">
-<img src="docs/screenshots/doa/doax_match.jpg" alt="死或生 沙滩排球 比赛" width="49.6%">
-</p>
-<p>
-<img src="docs/screenshots/doa/doa1_kumite.jpg" alt="死或生 1 终极版 百人组手" width="42.6%">
-<img src="docs/screenshots/doa/doax_vacation.jpg" alt="死或生 沙滩排球 假期" width="56.8%">
+<img src="docs/screenshots/doa/doa1_arcade.jpg" alt="街机模式" width="49.6%">
+<img src="docs/screenshots/doa/doa1_kumite.jpg" alt="百人组手" width="49.6%">
 </p>
 
-联网对战（Insignia）：
+**死或生 2 终极版**（16:9）
+
+剧情模式 · TAG 对战
 
 <p>
-<img src="docs/screenshots/doa/doa2_online_mode.jpg" alt="死或生 2 终极版 模式选单的 DOA ONLINE" width="49.6%">
+<img src="docs/screenshots/doa/doa2_story.jpg" alt="剧情模式" width="49.6%">
+<img src="docs/screenshots/doa/doa2_tag.jpg" alt="TAG 对战" width="49.6%">
+</p>
+
+**死或生 3**（16:9）
+
+剧情模式 · 场地
+
+<p>
+<img src="docs/screenshots/doa/doa3_story.jpg" alt="剧情模式" width="49.6%">
+<img src="docs/screenshots/doa/doa3_stage.jpg" alt="场地" width="49.6%">
+</p>
+
+**死或生 沙滩排球**（16:9）
+
+比赛 · 假期
+
+<p>
+<img src="docs/screenshots/doa/doax_match.jpg" alt="比赛" width="49.6%">
+<img src="docs/screenshots/doa/doax_vacation.jpg" alt="假期" width="49.6%">
+</p>
+
+**联网对战**（死或生 2 终极版，Insignia）：和异地朋友对战，对方也用本移植；右上角是对手的玩家代号。
+
+对战 · 对战中打开好友列表
+
+<p>
+<img src="docs/screenshots/doa/doa2_online_fight.jpg" alt="联网对战" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_friends.jpg" alt="对战中的好友列表" width="49.6%">
+</p>
+
+模式选单的 DOA ONLINE · DOA ONLINE 主菜单
+
+<p>
+<img src="docs/screenshots/doa/doa2_online_mode.jpg" alt="DOA ONLINE" width="49.6%">
 <img src="docs/screenshots/doa/doa2_online_menu.jpg" alt="DOA ONLINE 主菜单" width="49.6%">
 </p>
+
+建房 · 大厅（名字右边的扬声器图标：插着耳机，可以语音聊天）
+
 <p>
 <img src="docs/screenshots/doa/doa2_online_create.jpg" alt="建房" width="49.6%">
-<img src="docs/screenshots/doa/doa2_online_lobby.jpg" alt="大厅（语音耳机图标）" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_lobby.jpg" alt="大厅" width="49.6%">
 </p>
 
 ## 功能

@@ -18,34 +18,65 @@ controllers are implemented anew. It is not an emulator, and it changes no game 
 
 ## Screenshots
 
-Taken in this port, rendered at 2880×1440 and scaled down. Dead or Alive 1 Ultimate is a 4:3 game.
+Taken in this port. The single-player ones were rendered at 2880×1440 and scaled down.
+
+**Dead or Alive 1 Ultimate** (4:3)
+
+Arcade · Kumite
 
 <p>
-<img src="docs/screenshots/doa/doa1_arcade.jpg" alt="Dead or Alive 1 Ultimate, arcade" width="42.6%">
-<img src="docs/screenshots/doa/doa2_story.jpg" alt="Dead or Alive 2 Ultimate, story" width="56.8%">
-</p>
-<p>
-<img src="docs/screenshots/doa/doa2_tag.jpg" alt="Dead or Alive 2 Ultimate, tag battle" width="49.6%">
-<img src="docs/screenshots/doa/doa3_story.jpg" alt="Dead or Alive 3, story" width="49.6%">
-</p>
-<p>
-<img src="docs/screenshots/doa/doa3_stage.jpg" alt="Dead or Alive 3, a stage" width="49.6%">
-<img src="docs/screenshots/doa/doax_match.jpg" alt="Dead or Alive Xtreme Beach Volleyball, a match" width="49.6%">
-</p>
-<p>
-<img src="docs/screenshots/doa/doa1_kumite.jpg" alt="Dead or Alive 1 Ultimate, kumite" width="42.6%">
-<img src="docs/screenshots/doa/doax_vacation.jpg" alt="Dead or Alive Xtreme Beach Volleyball, vacation" width="56.8%">
+<img src="docs/screenshots/doa/doa1_arcade.jpg" alt="Arcade" width="49.6%">
+<img src="docs/screenshots/doa/doa1_kumite.jpg" alt="Kumite" width="49.6%">
 </p>
 
-Online play (Insignia):
+**Dead or Alive 2 Ultimate** (16:9)
+
+Story · Tag battle
 
 <p>
-<img src="docs/screenshots/doa/doa2_online_mode.jpg" alt="Dead or Alive 2 Ultimate: DOA ONLINE in the mode menu" width="49.6%">
-<img src="docs/screenshots/doa/doa2_online_menu.jpg" alt="the DOA ONLINE menu" width="49.6%">
+<img src="docs/screenshots/doa/doa2_story.jpg" alt="Story" width="49.6%">
+<img src="docs/screenshots/doa/doa2_tag.jpg" alt="Tag battle" width="49.6%">
 </p>
+
+**Dead or Alive 3** (16:9)
+
+Story · A stage
+
 <p>
-<img src="docs/screenshots/doa/doa2_online_create.jpg" alt="hosting a match" width="49.6%">
-<img src="docs/screenshots/doa/doa2_online_lobby.jpg" alt="the lobby (with the voice headset icon)" width="49.6%">
+<img src="docs/screenshots/doa/doa3_story.jpg" alt="Story" width="49.6%">
+<img src="docs/screenshots/doa/doa3_stage.jpg" alt="A stage" width="49.6%">
+</p>
+
+**Dead or Alive Xtreme Beach Volleyball** (16:9)
+
+A match · The vacation
+
+<p>
+<img src="docs/screenshots/doa/doax_match.jpg" alt="A match" width="49.6%">
+<img src="docs/screenshots/doa/doax_vacation.jpg" alt="The vacation" width="49.6%">
+</p>
+
+**Online fights** (Dead or Alive 2 Ultimate, Insignia): a fight with a friend elsewhere, also on this port; the opponent's gamertag at the top right.
+
+A fight · The friends list opened in a fight
+
+<p>
+<img src="docs/screenshots/doa/doa2_online_fight.jpg" alt="An online fight" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_friends.jpg" alt="The friends list in a fight" width="49.6%">
+</p>
+
+DOA ONLINE in the mode menu · The DOA ONLINE menu
+
+<p>
+<img src="docs/screenshots/doa/doa2_online_mode.jpg" alt="DOA ONLINE" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_menu.jpg" alt="The DOA ONLINE menu" width="49.6%">
+</p>
+
+Hosting · The lobby (the speaker icon by the name: a headset, voice chat)
+
+<p>
+<img src="docs/screenshots/doa/doa2_online_create.jpg" alt="Hosting" width="49.6%">
+<img src="docs/screenshots/doa/doa2_online_lobby.jpg" alt="The lobby" width="49.6%">
 </p>
 
 ## Features
