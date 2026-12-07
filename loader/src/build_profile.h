@@ -83,6 +83,9 @@ struct BuildProfile {
     uint32_t save_xnaddr_call = 0;         // where it calls XNetGetTitleXnAddr for the MAC address its saves are encrypted
                                            // with (kernel/ktable.cpp install_save_console_id); 0: none
     uint32_t cri_lock = 0, cri_unlock = 0; // the CRI library's lock made of thread priorities (kernel/cri_lock.cpp); 0: none
+    // XPP's device types of the Xbox Communicator, {connected, changed, previous} port bits each: its microphone and
+    // headphone (input/voice.cpp sets player 1's port); 0: no voice
+    uint32_t voice_microphone = 0, voice_headphone = 0;
 };
 
 // BLACK (Criterion, NTSC-U): numbers from black-pc NOTES.md.
@@ -342,7 +345,7 @@ inline const BuildProfile kProfileDoa2 = {
     {{0x497580, 0x49758C}, {0x497590, 0x4976B0}, {0x4976B4, 0x4976CC}},
     {"D3D", "DSOUND", "XPP", nullptr},
     0x003B845C, 0x002BB809, 0x00F2A4C0, kDoa2Qpc, 1, 0x002BAD6F, "DOA2", L"Dead or Alive 2 Ultimate",
-    false, nullptr, 0, nullptr, 0x0002129C,
+    false, nullptr, 0, nullptr, 0x0002129C, 0, 0, 0x003B8594, 0x003B85A0,
 };
 inline const uint32_t kDoa1Qpc[] = {0x000ADB82};
 inline const BuildProfile kProfileDoa1 = {
@@ -352,7 +355,7 @@ inline const BuildProfile kProfileDoa1 = {
     {{0x2B2280, 0x2B228C}, {0x2B2290, 0x2B22D0}, {0x2B22D4, 0x2B22EC}},
     {"D3D", "DSOUND", "XPP", nullptr},
     0x0022265C, 0x000ADB02, 0x0096FA28, kDoa1Qpc, 1, 0x000ADB82, "DOA1", L"Dead or Alive 1 Ultimate",
-    false, nullptr, 0, nullptr, 0x000A4786, // the two games share their profiles
+    false, nullptr, 0, nullptr, 0x000A4786, 0, 0, 0x00222794, 0x002227A0, // the two games share their profiles
 };
 // Their title update (TDATA\54430006\$u\doa2.xbe from Xbox Live, docs/09): DOA2.xbe built again, the libraries 0x39E0
 // further on; it runs instead of the disc's when installed (kTitleUpdates)
@@ -364,7 +367,7 @@ inline const BuildProfile kProfileDoa2Tu = {
     {{0x49D500, 0x49D50C}, {0x49D510, 0x49D634}, {0x49D638, 0x49D650}},
     {"D3D", "DSOUND", "XPP", nullptr},
     0x003BBE3C, 0x002BEFB7, 0x00F30900, kDoa2TuQpc, 1, 0x002BE54F, "DOA2TU", L"Dead or Alive 2 Ultimate",
-    false, nullptr, 0, nullptr, 0x00021485,
+    false, nullptr, 0, nullptr, 0x00021485, 0, 0, 0x003BBF74, 0x003BBF80,
 };
 // and its doa1.xbe: Doa1.xbe built again, the libraries 0x300 further on
 inline const uint32_t kDoa1TuQpc[] = {0x000ADE62};
@@ -375,7 +378,7 @@ inline const BuildProfile kProfileDoa1Tu = {
     {{0x2B2580, 0x2B258C}, {0x2B2590, 0x2B25D0}, {0x2B25D4, 0x2B25EC}},
     {"D3D", "DSOUND", "XPP", nullptr},
     0x0022295C, 0x000ADDE2, 0x0096FD20, kDoa1TuQpc, 1, 0x000ADE62, "DOA1TU", L"Dead or Alive 1 Ultimate",
-    false, nullptr, 0, nullptr, 0x000A49C6,
+    false, nullptr, 0, nullptr, 0x000A49C6, 0, 0, 0x00222A94, 0x00222AA0,
 };
 inline const BuildProfile kProfileDoaBoot = {
     "DEAD OR ALIVE ULTIMATE: default.xbe (starts DOA2.xbe or Doa1.xbe)",

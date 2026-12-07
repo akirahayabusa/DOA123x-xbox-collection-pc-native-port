@@ -40,8 +40,11 @@ DOA_ONLY = {'D3DDevice_Reset', 'D3DDevice_BeginVisibilityTest', 'D3DDevice_Inser
 # (+0xF98, which SetPalette writes) with a reference added; CreateSurface2 (width, height, usage, format) makes a surface
 # with data of its own (type word 0x81050001)
 NAMED = {'DOA3': {0x001B4B60: ('D3D8', 'D3DVolumeTexture_GetLevelDesc', 3)},
-         'DOA2': {0x00345640: ('D3D8', 'D3DDevice_GetPalette2', 1)},
-         'DOA1': {0x00168610: ('D3D8', 'D3D_CreateSurface2', 4)},
+         # the voice library's XPP entry (docs/10 of the DOA port: its type compares and 7 arguments; the title updates' by shift)
+         'DOA2': {0x00345640: ('D3D8', 'D3DDevice_GetPalette2', 1),
+                  0x003C123E: ('XAPILIB', 'XVoiceCreateMediaObjectEx', 7)},
+         'DOA1': {0x00168610: ('D3D8', 'D3D_CreateSurface2', 4),
+                  0x0022B867: ('XAPILIB', 'XVoiceCreateMediaObjectEx', 7)},
          'DOAX': {0x001E45A0: ('D3D8', 'D3DDevice_GetPalette2', 1), 0x001E39F0: ('D3D8', 'D3DDevice_GetScreenSpaceOffset', 2)}}
 # Dead or Alive 3 is of an older XDK: these number states its way, and only the library itself calls them there (its
 # CreateDevice, its state blocks). What it has instead is in d3d/d3d_3925.cpp, for it alone.

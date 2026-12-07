@@ -296,6 +296,8 @@ enum class Str {
     // the Online page
     ResetOnline,
     DashNoDns,
+    VoiceSwitch,
+    VoiceNote,
     AskRebuildTitle,
     ChooseFile,
     DashFilter,

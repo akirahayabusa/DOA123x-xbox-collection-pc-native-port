@@ -144,6 +144,7 @@ bool apply_line(const char *line, bool from_cli)
         }
         else if (k == "online_insigniadns") g_cfg.online_insigniadns = widen(val);
         else if (k == "online_lan_ip") g_cfg.online_lan_ip = widen(val);
+        else if (k == "voice") g_cfg.voice = v != 0;
         else if (k == "reverb") g_cfg.reverb = v != 0;
         else if (k == "hrtf") g_cfg.hrtf = v != 0;
         else if (k == "gpfx") g_cfg.gpfx = v != 0;
@@ -253,6 +254,7 @@ void write_all(FILE *f)
     fprintf(f, "online_dns_mode = %s\n", g_cfg.online_dns_pc ? "insigniadns" : g_cfg.online_dns_console ? "console" : "insignia");
     if (!g_cfg.online_insigniadns.empty()) fprintf(f, "online_insigniadns = %s\n", narrow(g_cfg.online_insigniadns).c_str());
     if (!g_cfg.online_lan_ip.empty()) fprintf(f, "online_lan_ip = %s\n", narrow(g_cfg.online_lan_ip).c_str());
+    fprintf(f, "voice = %d\n", g_cfg.voice ? 1 : 0); // the communicator (online play)
     fprintf(f, "seamfill = %d\n", g_cfg.seam_fill ? 1 : 0);
     fprintf(f, "effectsnative = %d\n", g_cfg.effects_native ? 1 : 0);
     fprintf(f, "shadowsoft = %d\n", g_cfg.shadow_pcf ? 1 : 0);

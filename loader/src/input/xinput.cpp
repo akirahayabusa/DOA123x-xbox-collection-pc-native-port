@@ -17,6 +17,7 @@
 #include "input/bindings.h"
 #include "input/padkeys.h"
 #include "input/ports.h"
+#include "input/voice.h"
 #include "input/mouse.h"
 #include "input/mouselook.h"
 #include "input/movies.h"
@@ -664,6 +665,7 @@ void __stdcall XInitDevices(uint32_t dwPreallocTypeCount, void *PreallocTypes)
 {
     DTRACE("%u, %p", dwPreallocTypeCount, PreallocTypes);
     load_xinput();
+    voice::devices_ready(); // the communicator, in the builds that have one
 }
 
 // Port bitmasks: bit n = port n (gamepads). One gamepad on port 0, reported once as an insertion.
@@ -841,6 +843,7 @@ static const xd3d::Hle kTable[] = {
     H(0x0027ddf8, XInputGetState, "s s", true),
     H(0x0027de6b, XInputSetState, "s s", true),
     H(0x00000000, XInputPoll, "s", true), // not called by BLACK (bundled programs)
+    H(0x00000000, XVoiceCreateMediaObjectEx, "s s s s s s s", true), // Dead or Alive Ultimate (input/voice.cpp)
 };
 
 // NINJA GAIDEN BLACK x2.1: the entry points its code calls (docs/02 §2; 0x3DA5D4 is XAPI's `jmp XInitDevices`

@@ -132,6 +132,7 @@ add_library(blackrt SHARED
   src/audio/dsound.cpp
   src/audio/output.cpp
   src/input/xinput.cpp
+  src/input/voice.cpp
 )
 target_include_directories(blackrt PRIVATE src)
 target_compile_definitions(blackrt PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE
