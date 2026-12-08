@@ -23,6 +23,22 @@ static const Hle kAuxD3doldxdkDOA3[] = {
     {0x001bee6du, "D3DDevice_DeleteStateBlock", (void *)&DeleteStateBlock, "s", true},
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxD3doldxdkDOA3AS[] = {
+    {0x001dd070u, "D3DDevice_SetVertexShaderConstant", (void *)&SetVertexShaderConstant, "s s s", false},
+    {0x001d8fc0u, "D3DDevice_CreateTexture", (void *)&CreateTexture, "s s s s s s s", true},
+    {0x001da9c0u, "D3DVertexBuffer_Lock", (void *)&VertexBuffer_Lock, "s s s s s", true},
+    {0x001dd120u, "D3DTexture_GetSurfaceLevel", (void *)&Texture_GetSurfaceLevel, "s s s", true},
+    {0x001da480u, "D3DDevice_SetIndices", (void *)&SetIndices, "s s", true},
+    {0x001d9a10u, "D3DDevice_GetBackBuffer", (void *)&GetBackBuffer, "s s s", true},
+    {0x001d9df0u, "D3DDevice_GetRenderTarget", (void *)&GetRenderTarget, "s", true},
+    {0x001d9e10u, "D3DDevice_GetDepthStencilSurface", (void *)&GetDepthStencilSurface, "s", true},
+    {0x001e5e6cu, "D3DDevice_BeginStateBlock", (void *)&BeginStateBlock, "", true},
+    {0x001e677eu, "D3DDevice_EndStateBlock", (void *)&EndStateBlock, "s", true},
+    {0x001e642du, "D3DDevice_CaptureStateBlock", (void *)&CaptureStateBlock, "s", true},
+    {0x001e62a5u, "D3DDevice_ApplyStateBlock", (void *)&ApplyStateBlock, "s", true},
+    {0x001e66edu, "D3DDevice_DeleteStateBlock", (void *)&DeleteStateBlock, "s", true},
+    {0, nullptr, nullptr, "", false},
+};
 static const Hle kAuxD3doldxdkDOA3EU[] = {
     {0x001e0db0u, "D3DDevice_SetVertexShaderConstant", (void *)&SetVertexShaderConstant, "s s s", false},
     {0x001dcd00u, "D3DDevice_CreateTexture", (void *)&CreateTexture, "s s s s s s s", true},
@@ -60,6 +76,10 @@ const Hle *hle_oldxdk_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOA3")) {
         *count = sizeof kAuxD3doldxdkDOA3 / sizeof kAuxD3doldxdkDOA3[0] - 1;
         return kAuxD3doldxdkDOA3;
+    }
+    if (!strcmp(xbe, "DOA3AS")) {
+        *count = sizeof kAuxD3doldxdkDOA3AS / sizeof kAuxD3doldxdkDOA3AS[0] - 1;
+        return kAuxD3doldxdkDOA3AS;
     }
     if (!strcmp(xbe, "DOA3EU")) {
         *count = sizeof kAuxD3doldxdkDOA3EU / sizeof kAuxD3doldxdkDOA3EU[0] - 1;

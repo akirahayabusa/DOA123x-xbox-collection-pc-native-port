@@ -14,7 +14,7 @@ An unofficial native Windows port of the four Dead or Alive games for the origin
 The program reads your own copy of the game and runs its original x86 code directly on the PC; the Xbox kernel, Direct3D 8, DirectSound and
 controllers are implemented anew. It is not an emulator, and it changes no game file on disk.
 
-**You need your own copy of the games.** The original US retail disc images are supported, and Dead or Alive 3's European and Japanese discs (see "Supported versions"); other Japanese and European images and modified ones do not run. There is no game program or data here, and no code from the Microsoft XDK.
+**You need your own copy of the games.** The original US retail disc images are supported, and Dead or Alive 3's European, Japanese and Asian discs (see "Supported versions"); other Japanese and European images and modified ones do not run. There is no game program or data here, and no code from the Microsoft XDK.
 
 ## Screenshots
 
@@ -164,7 +164,7 @@ Ordinary keyboards miss keys when many are held at once; for two players, at lea
 
 ## Supported versions
 
-**The original US retail disc images are supported, and Dead or Alive 3's European and Japanese discs.** The program knows a game by the SHA-256 of its `default.xbe`; versions not in the table (other Japanese and European images, modified ones) do not run.
+**The original US retail disc images are supported, and Dead or Alive 3's European, Japanese and Asian discs.** The program knows a game by the SHA-256 of its `default.xbe`; versions not in the table (other Japanese and European images, modified ones) do not run.
 
 | Disc | SHA-256 of `default.xbe` |
 |---|---|
@@ -173,9 +173,10 @@ Ordinary keyboards miss keys when many are held at once; for two players, at lea
 | Dead or Alive 3 | `e523dd15d0765899a43a1824c023e0219d129e9a8b41e8213e4e645755d2bfa3` |
 | Dead or Alive 3, European (Europe, Australia; English, Japanese, German, French, Spanish, Italian) | `2d1b63b072fdefcd97174afeb28a111ce9443633f3f2a12122a8dea3fca037ab` |
 | Dead or Alive 3, Japanese (the same six languages) | `469cb086048020d04fbc45b05fd5c470b479f06013d77d736c0ea11df5de85df` |
+| Dead or Alive 3, Asian (Asia, Korea; English, French, German, Spanish, Italian) | `c7a0371905698076e1a70854a46b042cd302c833b742f41b4d368f02671e390e` |
 | Dead or Alive Xtreme Beach Volleyball | `053d44e885fa33c1d15d909a533f39dfbd976e97eeaf67e4fdef8438ea7e5c54` |
 
-The European Dead or Alive 3 keeps its saves apart from the US disc's (another title id), the Japanese one shares them (the same title id, as on the console); their language follows Console language on the Display page, where German, French, Spanish and Italian can be chosen.
+The European Dead or Alive 3 keeps its saves apart from the US disc's (another title id), the Japanese and Asian ones share them (the same title id, as on the console); their language follows Console language on the Display page, where German, French, Spanish and Italian can be chosen.
 
 ## Reporting problems
 

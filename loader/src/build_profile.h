@@ -431,6 +431,20 @@ inline const BuildProfile kProfileDoa3Jp = {
     false, nullptr, 0, nullptr, 0, 0x001925D0, 0x00192610,
 };
 
+// ... its Asian disc ("Dead or Alive 3 (Asia, Korea) (En,Fr,De,Es,It)", the user's, 2026-12-08): built again on 2002-11-28,
+// title 54430001; the European disc's libraries 0x3D40 further back, byte for byte but addresses, and its data files the
+// European disc's byte for byte. Its own .text and .data addresses.
+inline const uint32_t kDoa3AsQpc[] = {0x00188AA0};
+inline const BuildProfile kProfileDoa3As = {
+    "DEAD OR ALIVE 3 (Asia)",
+    "c7a0371905698076e1a70854a46b042cd302c833b742f41b4d368f02671e390e",
+    0x54430001, 28, Game::DeadOrAlive3, Program::Main,
+    {{0x24EA80, 0x24EA8C}, {0x24EA90, 0x24EB48}, {0x24EB4C, 0x24EB60}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x0020D400, 0x00189D2B, 0x00406B18, kDoa3AsQpc, 1, 0x00188AA0, "DOA3AS", L"Dead or Alive 3",
+    false, nullptr, 0, nullptr, 0, 0x0018F920, 0x0018F960,
+};
+
 // DEAD OR ALIVE XTREME BEACH VOLLEYBALL (title 54430007, XBE of 2003-01-10; XDK 4928, plain, not LTCG)
 inline const uint32_t kDoaxQpc[] = {0x001830D3};
 inline const BuildProfile kProfileDoax = {
@@ -463,7 +477,7 @@ inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurr
                                                 &kProfileNgbUsRetail, &kProfileNinjaTomoeRetail, &kProfileNinjaTrilogyRetail,
                                                 &kProfileNg04Downloader, &kProfileNg04DownloaderTu,
                                                 &kProfileNg04Updater, &kProfileXod,
-                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3, &kProfileDoa3Eu, &kProfileDoa3Jp, &kProfileDoax,
+                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3, &kProfileDoa3Eu, &kProfileDoa3Jp, &kProfileDoa3As, &kProfileDoax,
                                                 &kProfileDoaUpdater, &kProfileDoa2Tu, &kProfileDoa1Tu};
 
 // Ninja Gaiden 2004's disc as Redump has it ("Ninja Gaiden (USA, Asia) (En,Ja)", the user's, 2026-11-01): the same

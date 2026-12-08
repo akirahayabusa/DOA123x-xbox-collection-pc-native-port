@@ -21,10 +21,10 @@ import os
 import re
 import sys
 
-XBES = ['NinjaTomoe', 'NinjaTrilogy', 'NinjaFCJ', 'NinjaFCU', 'NG04TU', 'NG04DISC', 'NG04DL', 'NG04UP', 'XOD', 'DOA2', 'DOA1', 'DOA3', 'DOA3EU', 'DOA3JP', 'DOAX', 'DOAUP', 'DOA2TU', 'DOA1TU']
+XBES = ['NinjaTomoe', 'NinjaTrilogy', 'NinjaFCJ', 'NinjaFCU', 'NG04TU', 'NG04DISC', 'NG04DL', 'NG04UP', 'XOD', 'DOA2', 'DOA1', 'DOA3', 'DOA3EU', 'DOA3JP', 'DOA3AS', 'DOAX', 'DOAUP', 'DOA2TU', 'DOA1TU']
 # Dead or Alive Ultimate's two games (DOA2.xbe, Doa1.xbe; plain D3D8 / DSOUND 5849): their inputs are in the DOA port
 # project's own work folder, the third argument.
-DOA = {'DOA2': 'DOA2', 'DOA1': 'Doa1', 'DOA3': 'DOA3', 'DOA3EU': 'DOA3EU', 'DOA3JP': 'DOA3JP', 'DOAX': 'DOAX', 'DOAUP': 'DOAUP', 'DOA2TU': 'DOA2TU', 'DOA1TU': 'Doa1TU'}  # DOAUP: Ultimate's update.xbe; *TU: its title update
+DOA = {'DOA2': 'DOA2', 'DOA1': 'Doa1', 'DOA3': 'DOA3', 'DOA3EU': 'DOA3EU', 'DOA3JP': 'DOA3JP', 'DOA3AS': 'DOA3AS', 'DOAX': 'DOAX', 'DOAUP': 'DOAUP', 'DOA2TU': 'DOA2TU', 'DOA1TU': 'Doa1TU'}  # DOAUP: Ultimate's update.xbe; *TU: its title update
 DOA_WORK = None
 # XbSymbolDatabase's parameters are wrong here: the code (0x349500 in DOA2.xbe) takes one and ends in ret 4
 FIXED_PARAMS = {'D3DDevice_GetPixelShader'}
@@ -52,7 +52,7 @@ NAMED = {'DOA3': {0x001B4B60: ('D3D8', 'D3DVolumeTexture_GetLevelDesc', 3)},
 # Dead or Alive 3 is of an older XDK: these number states its way, and only the library itself calls them there (its
 # CreateDevice, its state blocks). What it has instead is in d3d/d3d_oldxdk.cpp.
 NOT_DOA3 = {'D3DDevice_SetRenderStateNotInline', 'D3DDevice_SetTextureStageStateNotInline'}
-OLD_XDK = {'DOA3', 'DOA3EU', 'DOA3JP'}  # the European and Japanese discs' are D3D8 4134, numbered between the two (d3d/d3d_oldxdk.cpp)
+OLD_XDK = {'DOA3', 'DOA3EU', 'DOA3JP', 'DOA3AS'}  # the European, Japanese and Asian discs' are D3D8 4134, numbered between the two (d3d/d3d_oldxdk.cpp)
 NOT_DOA = {'PersistDisplay'}  # they have their own (D3DDevice_PersistDisplay)
 # where each XBE is, relative to the work dir (default: ../game/x21/<name>.xbe). NG04TU: Ninja Gaiden (2004) title
 # update 1.06.04 (TDATA/54430003/$u/default.xbe), the main program the Hurricane Packs need; NG04DISC: its disc program
@@ -127,8 +127,9 @@ NATIVE_FUNCS = {'NG04DL': [0x000404D0, 0x00040440, 0x0004C620, 0x0004C660, 0x000
 # Their special functions are the disc's at that shift: checked one by one, the same instructions with their absolute
 # addresses moved by it too (2026-12-07).
 TITLE_UPDATES = {'DOA2TU': ('DOA2', 0x39E0), 'DOA1TU': ('DOA1', 0x300)}
-# Dead or Alive 3's Japanese disc is the same: the European disc's libraries 0x940 further back (built 6 days apart)
-SAME_LIBRARIES = dict(TITLE_UPDATES, DOA3JP=('DOA3EU', -0x940))
+# Dead or Alive 3's Japanese and Asian discs are the same: the European disc's libraries 0x940 / 0x3D40 further back (built 6
+# days before it and 9 months after it; every library section byte for byte the same but addresses)
+SAME_LIBRARIES = dict(TITLE_UPDATES, DOA3JP=('DOA3EU', -0x940), DOA3AS=('DOA3EU', -0x3D40))
 for _tu, (_disc, _shift) in SAME_LIBRARIES.items():
     NATIVE_FUNCS[_tu] = [a + _shift for a in NATIVE_FUNCS[_disc]]
     if _disc in NAMED:

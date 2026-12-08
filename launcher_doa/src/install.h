@@ -33,8 +33,8 @@ uint64_t image_size(const std::wstring &iso, std::wstring *error);
 Edition image_edition(const std::wstring &iso);
 
 // Whether dir holds a supported build: its programs with their known SHA-256. *detail: what was found (or what is missing /
-// different); *edition: which; *region: which disc of a game sold in several (Dead or Alive 3: US, Europe, Japan).
-enum class Region { Us, Europe, Japan };
+// different); *edition: which; *region: which disc of a game sold in several (Dead or Alive 3: US, Europe, Japan, Asia).
+enum class Region { Us, Europe, Japan, Asia };
 bool check_game(const std::wstring &dir, std::wstring *detail, Edition *edition = nullptr, Region *region = nullptr);
 
 // Dead or Alive Ultimate's title update on the Xbox hard disk (<hdd>\Partition1\TDATA\54430006\$u: doa2.xbe and

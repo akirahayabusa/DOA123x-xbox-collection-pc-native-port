@@ -2198,6 +2198,7 @@ struct Painter {
                    : g.game_ok ? std::wstring(S(mod().edition == install::Edition::Ultimate ? Str::GameCheckedUltimate
                                                 : mod().edition == install::Edition::Doa3   ? (g.game_region == install::Region::Europe ? Str::GameCheckedDoa3Eu
                                                                                                : g.game_region == install::Region::Japan ? Str::GameCheckedDoa3Jp
+                                                                                               : g.game_region == install::Region::Asia  ? Str::GameCheckedDoa3As
                                                                                                                                        : Str::GameCheckedDoa3)
                                                                                             : Str::GameCheckedXtreme))
                                : std::wstring(S(Str::GameWrong)) + g.game_detail,
@@ -2360,7 +2361,8 @@ struct Painter {
     }
 
     // The console's language (hayabusa.ini language: the Xbox's XC_LANGUAGE numbers 1-6): the US discs have English and
-    // Japanese, Dead or Alive 3's European and Japanese ones also German, French, Spanish and Italian
+    // Japanese, Dead or Alive 3's European, Japanese and Asian ones also German, French, Spanish and Italian (the Asian one has
+    // no Japanese)
     void sys_lang_list(float x, float y)
     {
         static const wchar_t *const names[6] = {L"English", L"\u65E5\u672C\u8A9E", L"Deutsch", L"Fran\u00E7ais", L"Espa\u00F1ol",

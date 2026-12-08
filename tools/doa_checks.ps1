@@ -3,7 +3,7 @@
 #   2. the tests without a game: controller ports, the two players' keys (ports_test, padkeys_test; built with the programs)
 #   3. the launcher draws every page in both languages (--snap) and exits cleanly
 #   4. each game program starts its game and draws for -Seconds with no stop and no fault (the player's own unpacked games,
-#      never in the repository: -Games names their folder, holding dou, doa3, doa3eu, doa3jp, doax; one missing is skipped)
+#      never in the repository: -Games names their folder, holding dou, doa3, doa3eu, doa3jp, doa3as, doax; one missing is skipped)
 # Throws at the first failure. Without -Games, 4 is refused unless -NoGames says so.
 #   tools\doa_checks.ps1 -Bin <build>\RelWithDebInfo [-Games <folder>] [-NoGames] [-Seconds 45]
 param([Parameter(Mandatory = $true)][string]$Bin, [string]$Games, [switch]$NoGames, [int]$Seconds = 45)
@@ -49,6 +49,7 @@ try {
             @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3\default.xbe'; name = 'DOA3 (US)' },
             @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3eu\Default.xbe'; name = 'DOA3 (Europe)' },
             @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3jp\Default.xbe'; name = 'DOA3 (Japan)' },
+            @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3as\default.xbe'; name = 'DOA3 (Asia)' },
             @{ exe = 'Dead or Alive Xtreme Beach Volleyball.exe'; xbe = 'doax\default.xbe'; name = 'DOAX' })
         foreach ($r in $runs) {
             $xbe = Join-Path $Games $r.xbe

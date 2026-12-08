@@ -3,7 +3,7 @@
 # The version is DOA_VERSION_STRING of loader\CMakeLists.txt. As tools\make_release.ps1, Ninja Gaiden's.
 # Nothing is packed before tools\doa_checks.ps1 has passed: the launcher's controls, the tests without a game, the
 # launcher's pages, and each game program on the player's own unpacked games (-GameFolder; -NoGames leaves them out).
-#   tools\make_doa_release.ps1 -Bin <build>\RelWithDebInfo -GameFolder <folder of dou, doa3, doa3eu, doa3jp, doax>
+#   tools\make_doa_release.ps1 -Bin <build>\RelWithDebInfo -GameFolder <folder of dou, doa3, doa3eu, doa3jp, doa3as, doax>
 param([Parameter(Mandatory = $true)][string]$Bin, [string]$GameFolder, [switch]$NoGames)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
