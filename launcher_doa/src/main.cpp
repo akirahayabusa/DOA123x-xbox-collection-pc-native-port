@@ -3910,6 +3910,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
             g.help = !wcscmp(argv[i + 1], L"image")       ? kHitHelpImage
                      : !wcscmp(argv[i + 1], L"installed") ? kHitHelpInstalled
                      : !wcscmp(argv[i + 1], L"update")    ? kHitHelpTu
+                     : !wcscmp(argv[i + 1], L"register")  ? kHitHelpRegister
                                                           : kHitHelpSet + _wtoi(argv[i + 1]);
         if (!wcscmp(argv[i], L"--game") && i + 1 < argc) { // with --snap: this game folder
             g.game = std::wstring(argv[i + 1]) + L"\\" + mod().xbe;
