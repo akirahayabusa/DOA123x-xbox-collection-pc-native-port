@@ -7,7 +7,7 @@
 #include "build_profile.h"
 #include "hooks.h"
 
-#include "d3d/d3d_3925.h"
+#include "d3d/d3d_oldxdk.h"
 #include "d3d/dispatch.h"
 #include "d3d/draw.h"
 #include "d3d/host.h"

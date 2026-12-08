@@ -111,7 +111,7 @@ struct App {
     bool game_ok = false;
     std::wstring game_detail;
     install::Edition game_edition = install::Edition::None; // which game the check found
-    bool game_europe = false; // Dead or Alive 3's European disc (title 4D53002D: its saves are under that)
+    install::Region game_region = install::Region::Us; // Dead or Alive 3's disc (the European one's saves are under 4D53002D)
     install::Edition iso_edition = install::Edition::None; // the game on the chosen image
     // Ultimate's title update (install.cpp update_state; read when the Install page shows it, again after each action):
     // the folder to install from, what is installed (to uninstall), the last action's result
@@ -331,7 +331,10 @@ void ini_set(const wchar_t *key, const std::wstring &v) { WritePrivateProfileStr
 
 const Module &mod() { return kModules[g.module]; }
 // The title id its saves are under (UDATA, TDATA): the module's, but Dead or Alive 3's European disc has its own
-std::wstring game_title() { return mod().edition == install::Edition::Doa3 && g.game_europe ? L"4D53002D" : mod().title; }
+std::wstring game_title()
+{
+    return mod().edition == install::Edition::Doa3 && g.game_region == install::Region::Europe ? L"4D53002D" : mod().title;
+}
 
 template <class... A> std::wstring format(const wchar_t *f, A... a)
 {
@@ -561,10 +564,10 @@ void check_game()
     std::wstring dir = folder_of(g.game);
     if (dir == g.checked_game) return;
     g.checked_game = dir;
-    g.game_ok = exists(g.game) && install::check_game(dir, &g.game_detail, &g.game_edition, &g.game_europe) &&
+    g.game_ok = exists(g.game) && install::check_game(dir, &g.game_detail, &g.game_edition, &g.game_region) &&
                 g.game_edition == mod().edition;
     if (!exists(g.game)) g.game_detail.clear();
-    saves::set_title(game_title()); // the European Dead or Alive 3 keeps its saves under its own title
+    saves::set_title(game_title()); // the European Dead or Alive 3 keeps its saves under a title of its own
 }
 
 // A folder or a file (filter: the file types offered first, default disc images)
@@ -2155,7 +2158,9 @@ struct Painter {
         button(kHitPickGame, {c2.right - 136, y2 + 1, c2.right - 20, y2 + 31}, S(Str::Change), false, !busy);
         text(!have ? std::wstring(S(Str::NotInstalledHere))
                    : g.game_ok ? std::wstring(S(mod().edition == install::Edition::Ultimate ? Str::GameCheckedUltimate
-                                                : mod().edition == install::Edition::Doa3   ? (g.game_europe ? Str::GameCheckedDoa3Eu : Str::GameCheckedDoa3)
+                                                : mod().edition == install::Edition::Doa3   ? (g.game_region == install::Region::Europe ? Str::GameCheckedDoa3Eu
+                                                                                               : g.game_region == install::Region::Japan ? Str::GameCheckedDoa3Jp
+                                                                                                                                       : Str::GameCheckedDoa3)
                                                                                             : Str::GameCheckedXtreme))
                                : std::wstring(S(Str::GameWrong)) + g.game_detail,
              {c2.left + 26, y2 + 36, c2.right - 20, y2 + 64}, 12.5f, !have ? kAsh : g.game_ok ? kGold : kBlood);
@@ -2299,7 +2304,7 @@ struct Painter {
     }
 
     // The console's language (hayabusa.ini language: the Xbox's XC_LANGUAGE numbers 1-6): the US discs have English and
-    // Japanese, Dead or Alive 3's European one also German, French, Spanish and Italian
+    // Japanese, Dead or Alive 3's European and Japanese ones also German, French, Spanish and Italian
     void sys_lang_list(float x, float y)
     {
         static const wchar_t *const names[6] = {L"English", L"\u65E5\u672C\u8A9E", L"Deutsch", L"Fran\u00E7ais", L"Espa\u00F1ol",

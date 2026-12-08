@@ -166,8 +166,10 @@ struct Program {
     const wchar_t *file;
     const char *sha256, *other; // the second disc's, or nullptr
 };
-// Dead or Alive 3's European disc (2002, XDK 4134, title 4D53002D): the same game as the US disc's, its saves its own
+// Dead or Alive 3's European and Japanese discs (2002, XDK 4134): the same game as the US disc's. The European one has its
+// own title id (4D53002D), the Japanese one the US disc's (54430001).
 const char kDoa3Europe[] = "2d1b63b072fdefcd97174afeb28a111ce9443633f3f2a12122a8dea3fca037ab";
+const char kDoa3Japan[] = "469cb086048020d04fbc45b05fd5c470b479f06013d77d736c0ea11df5de85df";
 const Program kPrograms[] = {
     {Edition::Ultimate, L"default.xbe", "07e468c8e535696e69764404427729a11b41fe21233695bb227bcb1ff97fa288",
      "7d449965fd0a46f64befaad699efea62ccb3b7c9f700497ff6eea726390aad2e"},
@@ -176,6 +178,7 @@ const Program kPrograms[] = {
     {Edition::Ultimate, L"Doa1.xbe", "938b6017aecbecacec39ddee93c8faa91d2fbacd972a317606ee7562c7653108",
      "8d4c14a7443f6d3aca4577fde7759abbb9863aeb97833f7f8af0054b59d40787"},
     {Edition::Doa3, L"default.xbe", "e523dd15d0765899a43a1824c023e0219d129e9a8b41e8213e4e645755d2bfa3", kDoa3Europe},
+    {Edition::Doa3, L"default.xbe", kDoa3Japan, nullptr},
     {Edition::Xtreme, L"default.xbe", "053d44e885fa33c1d15d909a533f39dfbd976e97eeaf67e4fdef8438ea7e5c54", nullptr},
 };
 Edition edition_of(const std::string &default_xbe)
@@ -214,10 +217,10 @@ Edition image_edition(const std::wstring &iso)
     return Edition::None;
 }
 
-bool check_game(const std::wstring &dir, std::wstring *detail, Edition *edition, bool *europe)
+bool check_game(const std::wstring &dir, std::wstring *detail, Edition *edition, Region *region)
 {
     if (edition) *edition = Edition::None;
-    if (europe) *europe = false;
+    if (region) *region = Region::Us;
     const std::wstring xbe = dir + L"\\default.xbe";
     if (GetFileAttributesW(xbe.c_str()) == INVALID_FILE_ATTRIBUTES) {
         *detail = L"default.xbe: missing";
@@ -230,7 +233,7 @@ bool check_game(const std::wstring &dir, std::wstring *detail, Edition *edition,
         return false;
     }
     if (edition) *edition = found;
-    if (europe) *europe = hash == kDoa3Europe;
+    if (region) *region = hash == kDoa3Europe ? Region::Europe : hash == kDoa3Japan ? Region::Japan : Region::Us;
     for (const Program &p : kPrograms) {
         if (p.edition != found || !wcscmp(p.file, L"default.xbe")) continue;
         const std::wstring path = dir + L"\\" + p.file;

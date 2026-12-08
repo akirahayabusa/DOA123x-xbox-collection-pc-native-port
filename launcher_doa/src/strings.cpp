@@ -396,9 +396,9 @@ const Pair kText[(int)Str::Count] = {
     {L"全屏与无边框也按这个大小输出，再放大到整个屏幕。", L"Fullscreen and borderless show the picture at this size too, scaled up to the screen."},
     {L"主机设置", L"Console"},
     {L"系统语言", L"System language"},
-    {L"游戏按主机的系统语言选择文字；美版有英语和日语，欧版死或生 3 还有德法西意，没有的语言用英语",
-     L"Games take their text from the console's language: the US discs have English and Japanese, Dead or Alive 3's European one also German, French, Spanish and Italian; others fall back to English"},
-    {L"系统语言：初代 Xbox 主机设置里的 Language。游戏启动时读它来选择文字。四作的美版有英语和日语；欧版《死或生 3》还有德语、法语、西班牙语和意大利语。游戏没有的语言用英语。\n"
+    {L"游戏按主机的系统语言选择文字；美版有英语和日语，欧、日版死或生 3 还有德法西意，没有的语言用英语",
+     L"Games take their text from the console's language: the US discs have English and Japanese, Dead or Alive 3's European and Japanese ones also German, French, Spanish and Italian; others fall back to English"},
+    {L"系统语言：初代 Xbox 主机设置里的 Language。游戏启动时读它来选择文字。四作的美版有英语和日语；欧版、日版《死或生 3》还有德语、法语、西班牙语和意大利语。游戏没有的语言用英语。\n"
      L"\n"
      L"声音：主机的模拟音频输出。单声道把所有声音混成一路；立体声为默认；杜比环绕（Dolby Surround）把后方声道编码进两路立体声，接支持 Pro Logic 的功放可以解出后置。\n"
      L"\n"
@@ -407,7 +407,7 @@ const Pair kText[(int)Str::Count] = {
      L"\n"
      L"下次开始游戏时生效。",
      L"Console language: the Language in the original Xbox's settings. Games read it at start to choose their "
-     L"text. The US discs of the four have English and Japanese; Dead or Alive 3's European disc also German, French, "
+     L"text. The US discs of the four have English and Japanese; Dead or Alive 3's European and Japanese discs also German, French, "
      L"Spanish and Italian. A language a game lacks falls back to English.\n"
      L"\n"
      L"Sound: the console's analog output. Mono mixes everything into one channel; stereo is the default; Dolby "
@@ -520,6 +520,7 @@ const Pair kText[(int)Str::Count] = {
     {L"已核对：死或生 终极版（1 与 2 都能玩）", L"Checked: Dead or Alive Ultimate (both 1 and 2)"},
     {L"已核对：死或生 3（美版）", L"Checked: Dead or Alive 3 (US)"},
     {L"已核对：死或生 3（欧版，存档单独存放）", L"Checked: Dead or Alive 3 (Europe; its saves are its own)"},
+    {L"已核对：死或生 3（日版，和美版共用存档）", L"Checked: Dead or Alive 3 (Japan; saves shared with the US disc)"},
     {L"已核对：死或生 沙滩排球（美版）", L"Checked: Dead or Alive Xtreme Beach Volleyball (US)"},
     {L"四作一览", L"The four games"},
     {L"已安装", L"Installed"},

@@ -1,5 +1,6 @@
-// Programs built with an XDK before 4361 (Dead or Alive 3: D3D8 1.0.3925, October 2001; its European disc 1.0.4134).
-// See d3d_3925.cpp.
+// Programs built with an XDK before 4361: Dead or Alive 3 (D3D8 1.0.3925, October 2001; its European and Japanese discs
+// 1.0.4134, February 2002).
+// See d3d_oldxdk.cpp.
 #pragma once
 
 #include <cstdint>

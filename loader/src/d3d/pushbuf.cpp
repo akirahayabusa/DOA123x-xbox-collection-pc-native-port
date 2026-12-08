@@ -1,6 +1,6 @@
 #include "d3d/pushbuf.h"
 
-#include "d3d/d3d_3925.h"
+#include "d3d/d3d_oldxdk.h"
 #include "d3d/device.h"
 #include "d3d/draw.h"
 #include "game_load.h"

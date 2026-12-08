@@ -42,7 +42,7 @@ const Hle *hle_resource_table_aux(const char *xbe, size_t *count);
 const Hle *hle_dsound_table_aux(const char *xbe, size_t *count);
 const Hle *hle_input_table_aux(const char *xbe, size_t *count);
 const Hle *hle_ngb_extra_table_aux(const char *xbe, size_t *count);
-const Hle *hle_3925_table_aux(const char *xbe, size_t *count); // d3d_3925.cpp
+const Hle *hle_oldxdk_table_aux(const char *xbe, size_t *count); // d3d_oldxdk.cpp
 const Hle *hle_4928_table_aux(const char *xbe, size_t *count); // d3d_4928.cpp
 // Library functions DirectSound itself calls that are kept as the game has them (audio/dsound.cpp): the I3DL2
 // conversion. addr / size: the library functions of the hooked sections, before any is patched; returns how many

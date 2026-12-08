@@ -44,7 +44,7 @@ enum class Game : uint8_t {
     XboxDashboard,    // the console's Xbox Live dashboard
     DeadOrAlive1,     // Dead or Alive 1 Ultimate (2004; Doa1.xbe on either disc of Dead or Alive Ultimate)
     DeadOrAlive2,     // Dead or Alive 2 Ultimate (DOA2.xbe) and the discs' boot program, which starts either game
-    DeadOrAlive3,     // Dead or Alive 3 (2001): an XDK before the others' (d3d/d3d_3925.cpp)
+    DeadOrAlive3,     // Dead or Alive 3 (2001): an XDK before the others' (d3d/d3d_oldxdk.cpp)
     DeadOrAliveXtreme, // Dead or Alive Xtreme Beach Volleyball (2003): XDK 4928 (d3d/d3d_4928.cpp)
 };
 // Which of its game's programs a build is: the game itself or a program it launches
@@ -403,7 +403,7 @@ inline const BuildProfile kProfileDoa3 = {
 };
 
 // ... its European disc ("Dead or Alive 3 (Europe, Australia) (En,Ja,Fr,De,Es,It)", the user's, 2026-12-08): the same game
-// built again on 2002-02-14 with XDK 4134 (D3D8 1.0.4134; d3d/d3d_3925.cpp), published as title 4D53002D, PAL region.
+// built again on 2002-02-14 with XDK 4134 (D3D8 1.0.4134; d3d/d3d_oldxdk.cpp), published as title 4D53002D, PAL region.
 // Its own addresses: the init tables at .data's start as the US disc's, XAPI's QueryPerformanceCounter (an rdtsc the US
 // disc does not have), SwitchToFiber 0x18D343, the CRI lock (the same code as the US disc's).
 inline const uint32_t kDoa3EuQpc[] = {0x0018C0B8};
@@ -415,6 +415,20 @@ inline const BuildProfile kProfileDoa3Eu = {
     {"D3D", "DSOUND", "XPP", nullptr},
     0x00211140, 0x0018D343, 0x0040ABB8, kDoa3EuQpc, 1, 0x0018C0B8, "DOA3EU", L"Dead or Alive 3",
     false, nullptr, 0, nullptr, 0, 0x00192F40, 0x00192F80,
+};
+
+// ... its Japanese disc ("Dead or Alive 3 (Japan) (En,Ja,Fr,De,Es,It)", the user's, 2026-12-08): the European disc's game
+// built 6 days earlier (2002-02-08), title 54430001 as the US disc's. Its libraries are the European disc's 0x940 further
+// back, byte for byte but addresses (tools/gen_aux_tables.py SAME_LIBRARIES); its own .text and .data addresses.
+inline const uint32_t kDoa3JpQpc[] = {0x0018B748};
+inline const BuildProfile kProfileDoa3Jp = {
+    "DEAD OR ALIVE 3 (Japan)",
+    "469cb086048020d04fbc45b05fd5c470b479f06013d77d736c0ea11df5de85df",
+    0x54430001, 28, Game::DeadOrAlive3, Program::Main,
+    {{0x252060, 0x25206C}, {0x252070, 0x25216C}, {0x252170, 0x252184}},
+    {"D3D", "DSOUND", "XPP", nullptr},
+    0x00210800, 0x0018C9D3, 0x0040A178, kDoa3JpQpc, 1, 0x0018B748, "DOA3JP", L"Dead or Alive 3",
+    false, nullptr, 0, nullptr, 0, 0x001925D0, 0x00192610,
 };
 
 // DEAD OR ALIVE XTREME BEACH VOLLEYBALL (title 54430007, XBE of 2003-01-10; XDK 4928, plain, not LTCG)
@@ -449,7 +463,7 @@ inline const BuildProfile *const kProfiles[] = {&kProfileBlack, &kProfileNgbHurr
                                                 &kProfileNgbUsRetail, &kProfileNinjaTomoeRetail, &kProfileNinjaTrilogyRetail,
                                                 &kProfileNg04Downloader, &kProfileNg04DownloaderTu,
                                                 &kProfileNg04Updater, &kProfileXod,
-                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3, &kProfileDoa3Eu, &kProfileDoax,
+                                                &kProfileDoa2, &kProfileDoa1, &kProfileDoaBoot, &kProfileDoa3, &kProfileDoa3Eu, &kProfileDoa3Jp, &kProfileDoax,
                                                 &kProfileDoaUpdater, &kProfileDoa2Tu, &kProfileDoa1Tu};
 
 // Ninja Gaiden 2004's disc as Redump has it ("Ninja Gaiden (USA, Asia) (En,Ja)", the user's, 2026-11-01): the same

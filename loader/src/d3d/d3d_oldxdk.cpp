@@ -18,7 +18,8 @@
 // table itself (inline, before or after it calls SetRenderState_Simple), so those are copied in before anything is drawn;
 // it reads the others (to save and restore them), so what the functions set is also written to its table.
 //
-// Its European disc (2002-02) is built again with D3D8 1.0.4134, between the two (docs/04 of the DOA port project):
+// Its European and Japanese discs (2002-02) are built again with D3D8 1.0.4134, between the two (docs/04 of the DOA port
+// project; the addresses below are the European disc's, the Japanese one has the same library 0x940 further back):
 // - Render states: still 82 simple ones, then 35 deferred (SWAPFILTER after PATCHSEGMENTS: SetRenderStateNotInline 0x1DE820,
 //   limits 0x52 and 0x75), PSTEXTUREMODES at 117 and MULTISAMPLEMODE / MULTISAMPLERENDERTARGETMODE as later, SAMPLEALPHA
 //   not yet: 146 in all (D3D_RecordStateBlock 0x1E9BBA: 0x92). XbSymbolDatabase's 22 state addresses agree.
@@ -27,7 +28,7 @@
 // - The program writes deferred render and texture states into the library's tables itself, as later programs do, so
 //   those are copied in too; the calls that return objects are shaped as 3925's; Swap, not Present; the index data is
 //   three dwords before the texture states (SetIndices 0x1DE1C0); DirectSound's mix bins are structures.
-#include "d3d/d3d_3925.h"
+#include "d3d/d3d_oldxdk.h"
 
 #include "d3d/device.h"
 #include "d3d/dispatch.h"
@@ -71,11 +72,11 @@ struct OldXdk {
     bool old_textures;       // texture stage states and operations numbered the old way
     bool inline_deferred;    // the program writes deferred render and texture states into the tables itself
     int index_data;          // D3D__IndexData: dwords before the texture states
-    uint32_t sb_flags, sb_size; // the state block flags (D3D_ClearStateBlockFlags) and their bytes
+    uint32_t sb_flags, sb_size; // the state block flags (D3D_ClearStateBlockFlags): bytes after the render states, and size
     bool mask_bins;          // DirectSound's mix bins are a bit mask (CreateSoundBuffer, SetMixBins)
 };
-const OldXdk k3925 = {3925, 116, 134, true, 144, true, false, -1, 0x001C33A8, 516, true};
-const OldXdk k4134 = {4134, 117, 137, false, 146, false, true, -3, 0x001EE7D8, 520, false};
+const OldXdk k3925 = {3925, 116, 134, true, 144, true, false, -1, 0x3028, 516, true};
+const OldXdk k4134 = {4134, 117, 137, false, 146, false, true, -3, 0x2F28, 520, false}; // Europe and Japan alike
 const OldXdk *g_x = &k3925;
 
 uint32_t g_rs[XRS_MAX], g_ts[4 * 32]; // 5849's order
@@ -158,7 +159,7 @@ void old_xdk_sync_out()
         for (uint32_t t = 0; t < 32; t++) old_xdk_stored_texture(s, t);
 }
 
-namespace old3925 {
+namespace oldxdk {
 
 // ---- states ----
 
@@ -296,11 +297,13 @@ HRESULT __stdcall Present(const void *pSourceRect, const void *pDestRect, void *
 
 // ---- state blocks (D3DX's sprites: the menus) ----
 // Between BeginStateBlock and EndStateBlock states are set as always, and the inline part of each setter marks the state in a
-// table of flags (3925: 0x1C33A8, 516 bytes: D3D_ClearStateBlockFlags 0x1BE5C0; 4134: 0x1EE7D8, 520: 0x1E9B70); EndStateBlock
+// table of flags (3925: 0x1C33A8, 516 bytes: D3D_ClearStateBlockFlags 0x1BE5C0; 4134: 0x1EE7D8, 520: 0x1E9B70, the Japanese
+// disc's 0x1EDE98: the same distance after the render states in each build of a library); EndStateBlock
 // keeps the values of the marked ones (D3D_RecordStateBlock 0x1BE60A / 0x1E9BBA), CaptureStateBlock their values now,
 // ApplyStateBlock sets them. One flag per render state, then one per texture state (stage-minor).
 constexpr uint32_t FLAG_PS = 4, FLAG_VS = 5, FLAG_INDICES = 6, FLAG_STREAMS = 7, FLAG_PSC = 23, FLAG_VSC = 39, FLAG_RS = 231;
 uint32_t flag_ts() { return FLAG_RS + g_x->max; }
+uint8_t *sb_flags() { return (uint8_t *)g_old_render_state + g_x->sb_flags; } // the same place after them in each build
 uint32_t flag_rest() { return flag_ts() + 128; }
 
 struct StateBlock {
@@ -329,14 +332,14 @@ void capture(StateBlock &b)
 HRESULT __stdcall BeginStateBlock()
 {
     DTRACE("");
-    memset((void *)(uintptr_t)g_x->sb_flags, 0, g_x->sb_size);
+    memset(sb_flags(), 0, g_x->sb_size);
     return D3D_OK;
 }
 
 HRESULT __stdcall EndStateBlock(StateBlock **pToken)
 {
     auto *b = new StateBlock();
-    const uint8_t *flags = (const uint8_t *)(uintptr_t)g_x->sb_flags;
+    const uint8_t *flags = sb_flags();
     for (uint32_t f = 0; f < g_x->sb_size; f++) {
         if (!flags[f]) continue;
         if ((f >= FLAG_PSC && f < FLAG_RS) || f >= flag_rest()) {
@@ -381,9 +384,9 @@ HRESULT __stdcall DeleteStateBlock(StateBlock *Token)
     return D3D_OK;
 }
 
-} // namespace old3925
+} // namespace oldxdk
 
-using namespace old3925;
+using namespace oldxdk;
 
 #define HN(addr, name, fn, params, ret) {addr, name, (void *)&fn, params, ret}
 static const Hle kTable[] = { // found by name (tools/gen_aux_tables.py)
@@ -409,6 +412,6 @@ static const Hle kTable[] = { // found by name (tools/gen_aux_tables.py)
     HN(0x00000000, "D3DDevice_DeleteStateBlock", DeleteStateBlock, "s", true),
 };
 
-#include "auxtab/d3d3925_tables.inc"
+#include "auxtab/d3doldxdk_tables.inc"
 
 } // namespace xd3d

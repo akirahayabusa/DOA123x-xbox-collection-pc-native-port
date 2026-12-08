@@ -156,6 +156,16 @@ static const Hle kAuxResourcesDOA3EU[] = {
     {0x001e0e50u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false}, // jmp thunk to 0x001e4a70
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxResourcesDOA3JP[] = {
+    {0x001e0870u, "D3DResource_AddRef", (void *)&D3DResource_AddRef, "s", true},
+    {0x001e08b0u, "D3DResource_Release", (void *)&D3DResource_Release, "s", true},
+    {0x001e0750u, "D3D_DestroyResource", (void *)&D3D_DestroyResource, "s", false},
+    {0x001e0570u, "D3DTexture_LockRect", (void *)&D3DTexture_LockRect, "s s s s s", true},
+    {0x001e4130u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false},
+    {0x001e09a0u, "D3DSurface_GetDesc", (void *)&D3DSurface_GetDesc, "s s", false},
+    {0x001e0510u, "Get2DSurfaceDesc", (void *)&D3D_Get2DSurfaceDesc, "s s s", false}, // jmp thunk to 0x001e4130
+    {0, nullptr, nullptr, "", false},
+};
 static const Hle kAuxResourcesDOAX[] = {
     {0x001e7f70u, "D3DDevice_CreateTexture2", (void *)&D3DDevice_CreateTexture2, "s s s s s s s", true},
     {0x001e4cb0u, "D3DDevice_CreateVertexBuffer2", (void *)&D3DDevice_CreateVertexBuffer2, "s", true},
@@ -275,6 +285,10 @@ const Hle *hle_resource_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOA3EU")) {
         *count = sizeof kAuxResourcesDOA3EU / sizeof kAuxResourcesDOA3EU[0] - 1;
         return kAuxResourcesDOA3EU;
+    }
+    if (!strcmp(xbe, "DOA3JP")) {
+        *count = sizeof kAuxResourcesDOA3JP / sizeof kAuxResourcesDOA3JP[0] - 1;
+        return kAuxResourcesDOA3JP;
     }
     if (!strcmp(xbe, "DOAX")) {
         *count = sizeof kAuxResourcesDOAX / sizeof kAuxResourcesDOAX[0] - 1;

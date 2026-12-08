@@ -11,7 +11,7 @@
 #include "audio/reverb.h"
 #include "audio/output.h"
 #include "build_profile.h"
-#include "d3d/d3d_3925.h"
+#include "d3d/d3d_oldxdk.h"
 #include "d3d/dispatch.h"
 #include "kernel/kexports.h"
 #include "xbe.h"
