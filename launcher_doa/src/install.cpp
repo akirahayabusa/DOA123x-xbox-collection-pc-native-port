@@ -166,6 +166,8 @@ struct Program {
     const wchar_t *file;
     const char *sha256, *other; // the second disc's, or nullptr
 };
+// Dead or Alive 3's European disc (2002, XDK 4134, title 4D53002D): the same game as the US disc's, its saves its own
+const char kDoa3Europe[] = "2d1b63b072fdefcd97174afeb28a111ce9443633f3f2a12122a8dea3fca037ab";
 const Program kPrograms[] = {
     {Edition::Ultimate, L"default.xbe", "07e468c8e535696e69764404427729a11b41fe21233695bb227bcb1ff97fa288",
      "7d449965fd0a46f64befaad699efea62ccb3b7c9f700497ff6eea726390aad2e"},
@@ -173,9 +175,7 @@ const Program kPrograms[] = {
      "33d1088d4413615be9056d6c0c4865df1fb4c51fa47162d4262792e327f4ffbe"},
     {Edition::Ultimate, L"Doa1.xbe", "938b6017aecbecacec39ddee93c8faa91d2fbacd972a317606ee7562c7653108",
      "8d4c14a7443f6d3aca4577fde7759abbb9863aeb97833f7f8af0054b59d40787"},
-    // 3: the US disc; the European one's (2002, XDK 4134, title 4D53002D) as its second
-    {Edition::Doa3, L"default.xbe", "e523dd15d0765899a43a1824c023e0219d129e9a8b41e8213e4e645755d2bfa3",
-     "2d1b63b072fdefcd97174afeb28a111ce9443633f3f2a12122a8dea3fca037ab"},
+    {Edition::Doa3, L"default.xbe", "e523dd15d0765899a43a1824c023e0219d129e9a8b41e8213e4e645755d2bfa3", kDoa3Europe},
     {Edition::Xtreme, L"default.xbe", "053d44e885fa33c1d15d909a533f39dfbd976e97eeaf67e4fdef8438ea7e5c54", nullptr},
 };
 Edition edition_of(const std::string &default_xbe)
@@ -230,9 +230,7 @@ bool check_game(const std::wstring &dir, std::wstring *detail, Edition *edition,
         return false;
     }
     if (edition) *edition = found;
-    if (europe) // Dead or Alive 3's European disc: its second hash
-        for (const Program &p : kPrograms)
-            if (p.edition == Edition::Doa3 && p.other && hash == p.other) *europe = true;
+    if (europe) *europe = hash == kDoa3Europe;
     for (const Program &p : kPrograms) {
         if (p.edition != found || !wcscmp(p.file, L"default.xbe")) continue;
         const std::wstring path = dir + L"\\" + p.file;

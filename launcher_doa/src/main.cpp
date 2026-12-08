@@ -807,7 +807,6 @@ void switch_module(int m)
     if (m == g.module || m < 0 || m >= kModuleCount || installing()) return;
     g.module = m;
     ini_set(L"module", mod().key);
-    saves::set_title(mod().title);
     update_title();
     const std::wstring dir = game_folder();
     g.game = dir + L"\\" + mod().xbe;
@@ -3587,7 +3586,9 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         }
-        if (id == kHitHelpImage || id == kHitHelpInstalled || id == kHitHelpTu || (id >= kHitHelpSet && id < kHitHelpSet + kSettingHelpCount)) g.help = id;
+        if (id == kHitHelpImage || id == kHitHelpInstalled || id == kHitHelpTu || id == kHitHelpRegister ||
+            (id >= kHitHelpSet && id < kHitHelpSet + kSettingHelpCount))
+            g.help = id;
         else if (id >= kHitModule && id < kHitModule + kModuleCount) switch_module(id - kHitModule);
         else if (id >= 0 && id < kPageCount) {
             if (g.page != (Page)id) g.page_scroll = g.scroll_target = 0; // another page opens at its top
