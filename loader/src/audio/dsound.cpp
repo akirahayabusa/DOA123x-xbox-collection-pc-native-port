@@ -944,7 +944,7 @@ struct MaskBins {
         bins = {n, n ? pairs : nullptr};
     }
 };
-bool mask_bins() { return xd3d::g_old_render_state != nullptr; }
+bool mask_bins() { return xd3d::old_xdk_mask_bins(); }
 
 void set_bins(Voice &v, const MixBins *mb, bool volumes_only)
 {

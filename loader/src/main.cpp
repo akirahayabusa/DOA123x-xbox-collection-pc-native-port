@@ -729,6 +729,12 @@ void pin_to_one_cpu()
 } // namespace
 
 const XbeSection *running_xbe_section(const char *name) { return g_xbe.section_named(name); }
+uint32_t running_xbe_library(const char *name)
+{
+    for (const XbeLibrary &l : g_xbe.libraries)
+        if (l.name == name) return l.build;
+    return 0;
+}
 
 void request_exit(int code, const char *why)
 {

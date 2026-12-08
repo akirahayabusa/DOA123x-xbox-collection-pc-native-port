@@ -633,6 +633,61 @@ static const Hle kAuxDeviceDOA3[] = {
     {0x001c6b77u, "IDirectSoundBuffer_Unlock", nullptr, "", false}, // only sets registers and returns: runs natively
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxDeviceDOA3EU[] = {
+    {0x001e1f00u, "Direct3D_CreateDevice", (void *)&Direct3D_CreateDevice, "s s s s s s", true},
+    {0x001dcf40u, "D3DDevice_Release", (void *)&D3DDevice_Release, "", true},
+    {0x001e3390u, "D3D_MakeRequestedSpace_8", (void *)&D3D_MakeRequestedSpace, "s s", true},
+    {0x001df950u, "D3DDevice_Clear", (void *)&D3DDevice_Clear, "s s s s s s", true},
+    {0x001e1e10u, "D3DDevice_Swap", (void *)&D3DDevice_Swap, "s", true},
+    {0x001dd170u, "D3DDevice_Reset", (void *)&D3DDevice_Reset, "s", true},
+    {0x001dd080u, "D3DDevice_InsertFence", (void *)&D3DDevice_InsertFence, "", true},
+    {0x001dcf80u, "D3DDevice_BlockOnFence", (void *)&D3DDevice_BlockOnFence, "s", false},
+    {0x001dcf90u, "D3DDevice_KickPushBuffer", (void *)&D3DDevice_KickPushBuffer, "", false},
+    {0x001e3570u, "D3D_KickOffAndWaitForIdle", (void *)&D3D_KickOffAndWaitForIdle, "", false},
+    {0x001de290u, "D3DDevice_SetTile", (void *)&D3DDevice_SetTile, "s s", false},
+    {0x001dcfd0u, "D3DDevice_SetFlickerFilter", (void *)&D3DDevice_SetFlickerFilter, "s", false},
+    {0x001dd020u, "D3DDevice_SetSoftDisplayFilter", (void *)&D3DDevice_SetSoftDisplayFilter, "s", false},
+    {0x001e0870u, "D3DDevice_GetVertexShader", (void *)&D3DDevice_GetVertexShader, "s", false},
+    {0x001e3510u, "D3DDevice_MakeSpace", (void *)&D3DDevice_MakeSpace, "", true},
+    {0x001dd880u, "D3DDevice_CopyRects", (void *)&D3DDevice_CopyRects, "s s s s s", true},
+    {0x001de4f0u, "D3DDevice_PersistDisplay", (void *)&D3DDevice_PersistDisplay, "", true},
+    {0x001dd220u, "D3DDevice_SetRenderTarget", (void *)&D3DDevice_SetRenderTarget, "s s", true},
+    {0x001dcd30u, "D3DDevice_SetTransform", (void *)&D3DDevice_SetTransform, "s s", false},
+    {0x001dce40u, "D3DDevice_GetTransform", (void *)&D3DDevice_GetTransform, "s s", false},
+    {0x001dcf20u, "D3DDevice_AddRef", (void *)&D3DDevice_AddRef, "", true},
+    {0x001ddb80u, "D3DDevice_SetViewport", (void *)&D3DDevice_SetViewport, "s", false},
+    {0x001de680u, "D3DDevice_SetScreenSpaceOffset", (void *)&D3DDevice_SetScreenSpaceOffset, "s s", false},
+    {0x001dce70u, "D3DDevice_SetMaterial", (void *)&D3DDevice_SetMaterial, "s", false},
+    {0x001ddce0u, "D3DDevice_SetLight", (void *)&D3DDevice_SetLight, "s s", true},
+    {0x001ddec0u, "D3DDevice_LightEnable", (void *)&D3DDevice_LightEnable, "s s", true},
+    {0x001de350u, "D3DDevice_SetScissors", (void *)&D3DDevice_SetScissors, "s s s", false},
+    {0x001ddfb0u, "D3DDevice_SetTexture", (void *)&D3DDevice_SetTexture, "s s", false},
+    {0x001de130u, "D3DDevice_SetPalette", (void *)&D3DDevice_SetPalette, "s s", false},
+    {0x001e0890u, "D3DDevice_SetStreamSource", (void *)&D3DDevice_SetStreamSource, "s s s", false},
+    {0x001de7f0u, "D3DDevice_SetRenderState_Simple", (void *)&D3DDevice_SetRenderState_Simple, "ecx edx", false},
+    {0x001deb40u, "D3DDevice_SetRenderState_NormalizeNormals", (void *)&D3DDevice_SetRenderState_NormalizeNormals, "s", false},
+    {0x001df620u, "D3DDevice_SetRenderState_StencilEnable", (void *)&D3DDevice_SetRenderState_StencilEnable, "s", false},
+    {0x001df6b0u, "D3DDevice_SetRenderState_StencilFail", (void *)&D3DDevice_SetRenderState_StencilFail, "s", false},
+    {0x001deb80u, "D3DDevice_SetRenderState_TextureFactor", (void *)&D3DDevice_SetRenderState_TextureFactor, "s", false},
+    {0x001e0730u, "D3DDevice_CreateVertexShader", (void *)&D3DDevice_CreateVertexShader, "s s s s", true},
+    {0x001e0b40u, "D3DDevice_DeleteVertexShader", (void *)&D3DDevice_DeleteVertexShader, "s", false},
+    {0x001e0c50u, "D3DDevice_SetVertexShader", (void *)&D3DDevice_SetVertexShader, "s", false},
+    {0x001e1fc0u, "D3DDevice_SetPixelShader", (void *)&D3DDevice_SetPixelShader, "s", false},
+    {0x001e1fa0u, "D3DDevice_DeletePixelShader", (void *)&D3DDevice_DeletePixelShader, "s", false},
+    {0x001e2190u, "D3DDevice_SetPixelShaderConstant", (void *)&D3DDevice_SetPixelShaderConstant, "s s s", false},
+    {0x001e31f0u, "D3D_SetFence", (void *)&D3D_SetFence, "s", true},
+    {0x001e32a0u, "D3D_BlockOnTime", (void *)&D3D_BlockOnTime, "s s", false},
+    {0x001dcc80u, "D3DDevice_GetDeviceCaps", nullptr, "", false}, // plain code: runs natively
+    {0x001e0ff0u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
+    {0x001e1240u, "D3DResource_Register", nullptr, "", false}, // plain code: runs natively
+    {0x001e1ee0u, "D3D_SetPushBufferSize", nullptr, "", false}, // plain code: runs natively
+    {0x00212144u, "FUN_00212144", nullptr, "", false}, // plain code: runs natively
+    {0x001e1ed0u, "FUN_001e1ed0", nullptr, "", false}, // only sets registers and returns: runs natively
+    {0x001f1ce5u, "FUN_001f1ce5", nullptr, "", false}, // only sets registers and returns: runs natively
+    {0x001f1ceau, "IDirectSoundBuffer_Unlock", nullptr, "", false}, // only sets registers and returns: runs natively
+    {0x001f9becu, "FUN_001f9bec", nullptr, "", false}, // only sets registers and returns: runs natively
+    {0, nullptr, nullptr, "", false},
+};
 static const Hle kAuxDeviceDOAX[] = {
     {0x001e9100u, "Direct3D_CreateDevice", (void *)&Direct3D_CreateDevice, "s s s s s s", true},
     {0x001e4830u, "D3DDevice_GetDisplayFieldStatus", (void *)&D3DDevice_GetDisplayFieldStatus, "s", false},
@@ -1042,6 +1097,10 @@ const Hle *hle_device_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOA3")) {
         *count = sizeof kAuxDeviceDOA3 / sizeof kAuxDeviceDOA3[0] - 1;
         return kAuxDeviceDOA3;
+    }
+    if (!strcmp(xbe, "DOA3EU")) {
+        *count = sizeof kAuxDeviceDOA3EU / sizeof kAuxDeviceDOA3EU[0] - 1;
+        return kAuxDeviceDOA3EU;
     }
     if (!strcmp(xbe, "DOAX")) {
         *count = sizeof kAuxDeviceDOAX / sizeof kAuxDeviceDOAX[0] - 1;

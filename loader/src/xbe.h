@@ -80,3 +80,4 @@ public:
 };
 
 const XbeSection *running_xbe_section(const char *name); // main.cpp: of the program being run; nullptr: none of that name
+uint32_t running_xbe_library(const char *name);           // main.cpp: its library's build (D3D8: 3925, ..); 0: not linked

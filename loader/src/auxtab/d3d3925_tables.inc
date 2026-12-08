@@ -23,11 +23,31 @@ static const Hle kAuxD3d3925DOA3[] = {
     {0x001bee6du, "D3DDevice_DeleteStateBlock", (void *)&DeleteStateBlock, "s", true},
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxD3d3925DOA3EU[] = {
+    {0x001e0db0u, "D3DDevice_SetVertexShaderConstant", (void *)&SetVertexShaderConstant, "s s s", false},
+    {0x001dcd00u, "D3DDevice_CreateTexture", (void *)&CreateTexture, "s s s s s s s", true},
+    {0x001de700u, "D3DVertexBuffer_Lock", (void *)&VertexBuffer_Lock, "s s s s s", true},
+    {0x001e0e60u, "D3DTexture_GetSurfaceLevel", (void *)&Texture_GetSurfaceLevel, "s s s", true},
+    {0x001de1c0u, "D3DDevice_SetIndices", (void *)&SetIndices, "s s", true},
+    {0x001dd750u, "D3DDevice_GetBackBuffer", (void *)&GetBackBuffer, "s s s", true},
+    {0x001ddb30u, "D3DDevice_GetRenderTarget", (void *)&GetRenderTarget, "s", true},
+    {0x001ddb50u, "D3DDevice_GetDepthStencilSurface", (void *)&GetDepthStencilSurface, "s", true},
+    {0x001e9bacu, "D3DDevice_BeginStateBlock", (void *)&BeginStateBlock, "", true},
+    {0x001ea4beu, "D3DDevice_EndStateBlock", (void *)&EndStateBlock, "s", true},
+    {0x001ea16du, "D3DDevice_CaptureStateBlock", (void *)&CaptureStateBlock, "s", true},
+    {0x001e9fe5u, "D3DDevice_ApplyStateBlock", (void *)&ApplyStateBlock, "s", true},
+    {0x001ea42du, "D3DDevice_DeleteStateBlock", (void *)&DeleteStateBlock, "s", true},
+    {0, nullptr, nullptr, "", false},
+};
 const Hle *hle_3925_table_aux(const char *xbe, size_t *count)
 {
     if (!strcmp(xbe, "DOA3")) {
         *count = sizeof kAuxD3d3925DOA3 / sizeof kAuxD3d3925DOA3[0] - 1;
         return kAuxD3d3925DOA3;
+    }
+    if (!strcmp(xbe, "DOA3EU")) {
+        *count = sizeof kAuxD3d3925DOA3EU / sizeof kAuxD3d3925DOA3EU[0] - 1;
+        return kAuxD3d3925DOA3EU;
     }
     *count = 0;
     return nullptr;

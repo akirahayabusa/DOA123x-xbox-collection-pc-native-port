@@ -21,10 +21,10 @@ import os
 import re
 import sys
 
-XBES = ['NinjaTomoe', 'NinjaTrilogy', 'NinjaFCJ', 'NinjaFCU', 'NG04TU', 'NG04DISC', 'NG04DL', 'NG04UP', 'XOD', 'DOA2', 'DOA1', 'DOA3', 'DOAX', 'DOAUP', 'DOA2TU', 'DOA1TU']
+XBES = ['NinjaTomoe', 'NinjaTrilogy', 'NinjaFCJ', 'NinjaFCU', 'NG04TU', 'NG04DISC', 'NG04DL', 'NG04UP', 'XOD', 'DOA2', 'DOA1', 'DOA3', 'DOA3EU', 'DOAX', 'DOAUP', 'DOA2TU', 'DOA1TU']
 # Dead or Alive Ultimate's two games (DOA2.xbe, Doa1.xbe; plain D3D8 / DSOUND 5849): their inputs are in the DOA port
 # project's own work folder, the third argument.
-DOA = {'DOA2': 'DOA2', 'DOA1': 'Doa1', 'DOA3': 'DOA3', 'DOAX': 'DOAX', 'DOAUP': 'DOAUP', 'DOA2TU': 'DOA2TU', 'DOA1TU': 'Doa1TU'}  # DOAUP: Ultimate's update.xbe; *TU: its title update
+DOA = {'DOA2': 'DOA2', 'DOA1': 'Doa1', 'DOA3': 'DOA3', 'DOA3EU': 'DOA3EU', 'DOAX': 'DOAX', 'DOAUP': 'DOAUP', 'DOA2TU': 'DOA2TU', 'DOA1TU': 'Doa1TU'}  # DOAUP: Ultimate's update.xbe; *TU: its title update
 DOA_WORK = None
 # XbSymbolDatabase's parameters are wrong here: the code (0x349500 in DOA2.xbe) takes one and ends in ret 4
 FIXED_PARAMS = {'D3DDevice_GetPixelShader'}
@@ -40,6 +40,9 @@ DOA_ONLY = {'D3DDevice_Reset', 'D3DDevice_BeginVisibilityTest', 'D3DDevice_Inser
 # (+0xF98, which SetPalette writes) with a reference added; CreateSurface2 (width, height, usage, format) makes a surface
 # with data of its own (type word 0x81050001)
 NAMED = {'DOA3': {0x001B4B60: ('D3D8', 'D3DVolumeTexture_GetLevelDesc', 3)},
+         # its European disc: DirectSoundUseFullHRTF (enter, the HRTF functions into the library's table 0x20C7C8, leave; the
+         # US disc's 0x1C6B92 sets one pointer)
+         'DOA3EU': {0x001F1D05: ('DSOUND', 'DirectSoundUseFullHRTF', 0)},
          # the voice library's XPP entry (docs/10 of the DOA port: its type compares and 7 arguments; the title updates' by shift)
          'DOA2': {0x00345640: ('D3D8', 'D3DDevice_GetPalette2', 1),
                   0x003C123E: ('XAPILIB', 'XVoiceCreateMediaObjectEx', 7)},
@@ -49,6 +52,7 @@ NAMED = {'DOA3': {0x001B4B60: ('D3D8', 'D3DVolumeTexture_GetLevelDesc', 3)},
 # Dead or Alive 3 is of an older XDK: these number states its way, and only the library itself calls them there (its
 # CreateDevice, its state blocks). What it has instead is in d3d/d3d_3925.cpp, for it alone.
 NOT_DOA3 = {'D3DDevice_SetRenderStateNotInline', 'D3DDevice_SetTextureStageStateNotInline'}
+OLD_XDK = {'DOA3', 'DOA3EU'}  # the European disc's is D3D8 4134, numbered between the two (d3d/d3d_3925.cpp)
 NOT_DOA = {'PersistDisplay'}  # they have their own (D3DDevice_PersistDisplay)
 # where each XBE is, relative to the work dir (default: ../game/x21/<name>.xbe). NG04TU: Ninja Gaiden (2004) title
 # update 1.06.04 (TDATA/54430003/$u/default.xbe), the main program the Hurricane Packs need; NG04DISC: its disc program
@@ -104,6 +108,9 @@ NATIVE_FUNCS = {'NG04DL': [0x000404D0, 0x00040440, 0x0004C620, 0x0004C660, 0x000
                 'DOAX': [0x001E7E40, 0x001E7ED0, 0x001E8490, 0x001E90E0, 0x001E3920],
                 # DOA3: GetDeviceCaps, GetType, Register, AllocContiguousMemory, SetPushBufferSize
                 'DOA3': [0x001B0DE0, 0x001B47C0, 0x001B4A30, 0x001B4D80, 0x001B4EA0],
+                # its European disc (XDK 4134): GetDeviceCaps, GetType, Register, SetPushBufferSize (the same code), and
+                # XPP's stores of eax into its globals (called by _cinit, as doa1.xbe's)
+                'DOA3EU': [0x001DCC80, 0x001E0FF0, 0x001E1240, 0x001E1EE0, 0x00212144],
                 # Ultimate's update.xbe (the XDK 5849 online updater): as the 2004 one's, AllocContiguousMemory, Register,
                 # GetType, SetIndices and CreateIndexBuffer2; FreeContiguousMemory (XFreeMemory), a D3D getter writing 1, and
                 # the C runtime's vector constructor iterator in XPP
@@ -142,7 +149,7 @@ TUS = {
     'd3d3925': ('d3d/d3d_3925.cpp', 'hle_3925_table_aux'),
     'd3d4928': ('d3d/d3d_4928.cpp', 'hle_4928_table_aux'),
 }
-ONE_PROGRAM = {'d3d3925': ['DOA3'], 'd3d4928': ['DOAX']}  # a library version's own functions
+ONE_PROGRAM = {'d3d3925': ['DOA3', 'DOA3EU'], 'd3d4928': ['DOAX']}  # a library version's own functions
 ENTRY = re.compile(r'^\s*(H|HN)\((0x[0-9a-fA-F]+),\s*(?:"([^"]+)",\s*)?(\w+),\s*"([^"]*)",\s*(true|false)\)')
 
 
@@ -322,7 +329,7 @@ def main():
                         out.append('    {0x%08xu, "%s", (void *)&%s, "%s", %s}, // %s' % (a, api, impl, params, ret, how))
                 for kind, addr, api, impl, params, ret in ([] if x in code_maps else entries):
                     api = api or impl
-                    if api in (NOT_DOA if x in DOA else DOA_ONLY) or (x == 'DOA3' and api in NOT_DOA3):
+                    if api in (NOT_DOA if x in DOA else DOA_ONLY) or (x in OLD_XDK and api in NOT_DOA3):
                         continue
                     s = None
                     for cand in (api, 'D3DDevice_' + api, 'D3D_' + api, 'Direct3D_' + api, 'IDirectSound_' + api,

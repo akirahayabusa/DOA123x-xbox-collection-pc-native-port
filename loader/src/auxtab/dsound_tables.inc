@@ -357,6 +357,37 @@ static const Hle kAuxDsoundDOA3[] = {
     {0x001c750cu, "IDirectSoundBuffer_SetVelocity", (void *)&IDirectSoundBuffer_SetVelocity, "s s s s s", true},
     {0, nullptr, nullptr, "", false},
 };
+static const Hle kAuxDsoundDOA3EU[] = {
+    {0x001f37a5u, "DirectSoundCreate", (void *)&DirectSoundCreate, "s s s", true},
+    {0x001f35ebu, "IDirectSound_CreateSoundBuffer", (void *)&IDirectSound_CreateSoundBuffer, "s s s s", true},
+    {0x001f2841u, "DirectSoundDoWork", (void *)&DirectSoundDoWork, "", false},
+    {0x001f2686u, "IDirectSound_GetSpeakerConfig", (void *)&IDirectSound_GetSpeakerConfig, "s s", true},
+    {0x001f26a2u, "IDirectSound_DownloadEffectsImage", (void *)&IDirectSound_DownloadEffectsImage, "s s s s s", true},
+    {0x001f2d0cu, "IDirectSound_CommitDeferredSettings", (void *)&IDirectSound_Simple1, "s", true},
+    {0x001f32fdu, "IDirectSound_SetPosition", (void *)&IDirectSound_SetPosition, "s s s s s", true},
+    {0x001f3332u, "IDirectSound_SetVelocity", (void *)&IDirectSound_SetVelocity, "s s s s s", true},
+    {0x001f3367u, "IDirectSound_SetI3DL2Listener", (void *)&IDirectSound_SetI3DL2Listener, "s s s", true},
+    {0x001f1cefu, "IDirectSoundBuffer_Release", (void *)&IDirectSoundBuffer_Release, "s", true},
+    {0x001f26c9u, "IDirectSoundBuffer_SetVolume", (void *)&Voice_SetVolume, "s s", true},
+    {0x001f26e5u, "IDirectSoundBuffer_SetHeadroom", (void *)&Voice_SetHeadroom, "s s", true},
+    {0x001f271du, "IDirectSoundBuffer_SetMixBinVolumes_8", (void *)&Voice_SetMixBinVolumes, "s s", true},
+    {0x001f2739u, "IDirectSoundBuffer_Play", (void *)&IDirectSoundBuffer_Play, "s s s s", true},
+    {0x001f2775u, "IDirectSoundBuffer_StopEx", (void *)&IDirectSoundBuffer_StopEx, "s s s s", true},
+    {0x001f2799u, "IDirectSoundBuffer_SetLoopRegion", (void *)&IDirectSoundBuffer_SetLoopRegion, "s s s", true},
+    {0x001f27b9u, "IDirectSoundBuffer_GetStatus", (void *)&IDirectSoundBuffer_GetStatus, "s s", true},
+    {0x001f27d5u, "IDirectSoundBuffer_GetCurrentPosition", (void *)&IDirectSoundBuffer_GetCurrentPosition, "s s s", true},
+    {0x001f27f5u, "IDirectSoundBuffer_SetCurrentPosition", (void *)&IDirectSoundBuffer_SetCurrentPosition, "s s", true},
+    {0x001f2d24u, "IDirectSoundBuffer_SetFrequency", (void *)&IDirectSoundBuffer_SetFrequency, "s s", true},
+    {0x001f2701u, "IDirectSoundBuffer_SetMixBins", (void *)&Voice_SetMixBins, "s s", true},
+    {0x001f3387u, "IDirectSoundBuffer_SetBufferData", (void *)&IDirectSoundBuffer_SetBufferData, "s s s", true},
+    {0x001f2811u, "IDirectSoundBuffer_Lock", (void *)&IDirectSoundBuffer_Lock, "s s s s s s s s", true},
+    {0x001f1ceau, "IDirectSoundBuffer_Unlock", (void *)&IDirectSoundBuffer_Unlock, "s s s s s", true},
+    {0x001f275du, "IDirectSoundBuffer_Stop", (void *)&IDirectSoundBuffer_Stop, "s", true},
+    {0x001f2d40u, "IDirectSoundBuffer_SetMinDistance", (void *)&IDirectSoundBuffer_SetMinDistance, "s s s", true},
+    {0x001f2d64u, "IDirectSoundBuffer_SetPosition", (void *)&IDirectSoundBuffer_SetPosition, "s s s s s", true},
+    {0x001f2d99u, "IDirectSoundBuffer_SetVelocity", (void *)&IDirectSoundBuffer_SetVelocity, "s s s s s", true},
+    {0, nullptr, nullptr, "", false},
+};
 static const Hle kAuxDsoundDOAX[] = {
     {0x001fa27cu, "DirectSoundCreate", (void *)&DirectSoundCreate, "s s s", true},
     {0x001fa0c2u, "IDirectSound_CreateSoundBuffer", (void *)&IDirectSound_CreateSoundBuffer, "s s s s", true},
@@ -568,6 +599,10 @@ const Hle *hle_dsound_table_aux(const char *xbe, size_t *count)
     if (!strcmp(xbe, "DOA3")) {
         *count = sizeof kAuxDsoundDOA3 / sizeof kAuxDsoundDOA3[0] - 1;
         return kAuxDsoundDOA3;
+    }
+    if (!strcmp(xbe, "DOA3EU")) {
+        *count = sizeof kAuxDsoundDOA3EU / sizeof kAuxDsoundDOA3EU[0] - 1;
+        return kAuxDsoundDOA3EU;
     }
     if (!strcmp(xbe, "DOAX")) {
         *count = sizeof kAuxDsoundDOAX / sizeof kAuxDsoundDOAX[0] - 1;

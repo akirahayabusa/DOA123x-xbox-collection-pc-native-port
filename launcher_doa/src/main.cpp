@@ -111,6 +111,7 @@ struct App {
     bool game_ok = false;
     std::wstring game_detail;
     install::Edition game_edition = install::Edition::None; // which game the check found
+    bool game_europe = false; // Dead or Alive 3's European disc (title 4D53002D: its saves are under that)
     install::Edition iso_edition = install::Edition::None; // the game on the chosen image
     // Ultimate's title update (install.cpp update_state; read when the Install page shows it, again after each action):
     // the folder to install from, what is installed (to uninstall), the last action's result
@@ -329,6 +330,8 @@ std::wstring ini_get(const wchar_t *key, const wchar_t *def = L"")
 void ini_set(const wchar_t *key, const std::wstring &v) { WritePrivateProfileStringW(L"launcher", key, v.c_str(), g.ini.c_str()); }
 
 const Module &mod() { return kModules[g.module]; }
+// The title id its saves are under (UDATA, TDATA): the module's, but Dead or Alive 3's European disc has its own
+std::wstring game_title() { return mod().edition == install::Edition::Doa3 && g.game_europe ? L"4D53002D" : mod().title; }
 
 template <class... A> std::wstring format(const wchar_t *f, A... a)
 {
@@ -558,8 +561,10 @@ void check_game()
     std::wstring dir = folder_of(g.game);
     if (dir == g.checked_game) return;
     g.checked_game = dir;
-    g.game_ok = exists(g.game) && install::check_game(dir, &g.game_detail, &g.game_edition) && g.game_edition == mod().edition;
+    g.game_ok = exists(g.game) && install::check_game(dir, &g.game_detail, &g.game_edition, &g.game_europe) &&
+                g.game_edition == mod().edition;
     if (!exists(g.game)) g.game_detail.clear();
+    saves::set_title(game_title()); // the European Dead or Alive 3 keeps its saves under its own title
 }
 
 // A folder or a file (filter: the file types offered first, default disc images)
@@ -2151,7 +2156,7 @@ struct Painter {
         button(kHitPickGame, {c2.right - 136, y2 + 1, c2.right - 20, y2 + 31}, S(Str::Change), false, !busy);
         text(!have ? std::wstring(S(Str::NotInstalledHere))
                    : g.game_ok ? std::wstring(S(mod().edition == install::Edition::Ultimate ? Str::GameCheckedUltimate
-                                                : mod().edition == install::Edition::Doa3   ? Str::GameCheckedDoa3
+                                                : mod().edition == install::Edition::Doa3   ? (g.game_europe ? Str::GameCheckedDoa3Eu : Str::GameCheckedDoa3)
                                                                                             : Str::GameCheckedXtreme))
                                : std::wstring(S(Str::GameWrong)) + g.game_detail,
              {c2.left + 26, y2 + 36, c2.right - 20, y2 + 64}, 12.5f, !have ? kAsh : g.game_ok ? kGold : kBlood);
@@ -2294,13 +2299,16 @@ struct Painter {
                   ac3 && dts ? 3 : dts ? 2 : ac3 ? 1 : 0);
     }
 
-    // The console's language (hayabusa.ini language: the Xbox's XC_LANGUAGE numbers): the two these games have
+    // The console's language (hayabusa.ini language: the Xbox's XC_LANGUAGE numbers 1-6): the US discs have English and
+    // Japanese, Dead or Alive 3's European one also German, French, Spanish and Italian
     void sys_lang_list(float x, float y)
     {
-        static const wchar_t *const names[2] = {L"English", L"\u65E5\u672C\u8A9E"};
-        int sel = port_ini("language") == "2" ? 1 : 0;
+        static const wchar_t *const names[6] = {L"English", L"\u65E5\u672C\u8A9E", L"Deutsch", L"Fran\u00E7ais", L"Espa\u00F1ol",
+                                                L"Italiano"};
+        const int lang = atoi(port_ini("language").c_str());
+        int sel = lang >= 1 && lang <= 6 ? lang - 1 : 0;
         std::vector<ListRow> rows;
-        for (int i = 0; i < 2; i++) rows.push_back({names[i], L"", i == 0 ? S(Str::LangDefault) : L""});
+        for (int i = 0; i < 6; i++) rows.push_back({names[i], L"", i == 0 ? S(Str::LangDefault) : L""});
         drop_list(kHitSysLang, x, y, {200, 340, 0, 0}, {rows[sel].a, L"", L""}, rows, sel, S(Str::SysLangNote));
     }
 
@@ -3203,7 +3211,7 @@ void drag_to(float x)
 
 // The Xbox hard disk the game uses (launcher.ini hdd, relative to the launcher's folder; default savedata beside it)
 std::wstring save_hdd() { return absolute(ini_get(L"hdd", L"savedata")); }
-std::wstring backup_root() { return g.dir + L"\\savedata_backups\\" + mod().title; }
+std::wstring backup_root() { return g.dir + L"\\savedata_backups\\" + game_title(); }
 bool game_running() { return FindWindowW(L"BlackLoaderWindow", nullptr) != nullptr; } // the game's window class (d3d/host.cpp)
 void open_folder(const std::wstring &dir) { ShellExecuteW(g.hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 
@@ -3533,7 +3541,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 port_ini_set("aa", row == 1 ? "1" : "0");
                 port_ini_set("msaa", row >= 2 ? std::to_string(kMsaaLevels[row - 2]) : std::string("0"));
             }
-            if (g.list_open == kHitSysLang && row >= 0 && row < 2) port_ini_set("language", std::to_string(row + 1));
+            if (g.list_open == kHitSysLang && row >= 0 && row < 6) port_ini_set("language", std::to_string(row + 1));
             if (g.list_open == kHitUninstall) ask_uninstall(row); // asked first
             if ((g.list_open == kHitVoiceMic || g.list_open == kHitVoiceOut) && row >= 0) { // 0: Windows' default
                 const bool mic = g.list_open == kHitVoiceMic;

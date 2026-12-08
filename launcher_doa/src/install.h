@@ -33,8 +33,8 @@ uint64_t image_size(const std::wstring &iso, std::wstring *error);
 Edition image_edition(const std::wstring &iso);
 
 // Whether dir holds a supported build: its programs with their known SHA-256. *detail: what was found (or what is missing /
-// different); *edition: which.
-bool check_game(const std::wstring &dir, std::wstring *detail, Edition *edition = nullptr);
+// different); *edition: which; *europe: Dead or Alive 3's European disc (its own title id, 4D53002D).
+bool check_game(const std::wstring &dir, std::wstring *detail, Edition *edition = nullptr, bool *europe = nullptr);
 
 // Dead or Alive Ultimate's title update on the Xbox hard disk (<hdd>\Partition1\TDATA\54430006\$u: doa2.xbe and
 // doa1.xbe, the programs the loader runs instead of the disc's: build_profile.h kTitleUpdates). The game's own updater

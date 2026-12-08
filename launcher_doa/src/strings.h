@@ -244,6 +244,7 @@ enum class Str {
     ImageUnknown,
     GameCheckedUltimate,
     GameCheckedDoa3,
+    GameCheckedDoa3Eu,
     GameCheckedXtreme,
     AllGames,
     StateInstalled,

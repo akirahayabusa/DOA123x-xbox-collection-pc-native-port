@@ -14,7 +14,7 @@ An unofficial native Windows port of the four Dead or Alive games for the origin
 The program reads your own copy of the game and runs its original x86 code directly on the PC; the Xbox kernel, Direct3D 8, DirectSound and
 controllers are implemented anew. It is not an emulator, and it changes no game file on disk.
 
-**You need your own copy of the games.** Only the original US retail disc images are supported for now (see "Supported versions"); Japanese, European and modified images do not run. There is no game program or data here, and no code from the Microsoft XDK.
+**You need your own copy of the games.** The original US retail disc images are supported, and Dead or Alive 3's European disc (see "Supported versions"); other Japanese and European images and modified ones do not run. There is no game program or data here, and no code from the Microsoft XDK.
 
 ## Screenshots
 
@@ -127,7 +127,7 @@ Hosting · The lobby (the speaker icon by the name: a headset, voice chat)
 1. Download **[doa-pc-1.0.2-win32.zip](https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port/raw/main/release/doa-pc-1.0.2-win32.zip)** (5 MB) and unpack it to a folder that can be written
    to (not `Program Files`).
 2. Run `Dead or Alive PC Launcher.exe` and choose the game at the top left.
-3. On the Install page choose your own original US retail disc image (`.iso`). Ultimate has two discs; with either one installed both DOA1U and DOA2U can be played.
+3. On the Install page choose your own original disc image (`.iso`; see "Supported versions"). Ultimate has two discs; with either one installed both DOA1U and DOA2U can be played.
 4. Press Play. `Alt+Enter` switches between window and fullscreen.
 
 Requirements: 64-bit Windows 10 / 11, a graphics card with Direct3D 9 and a recent driver. Each disc takes about 4 GB.
@@ -164,14 +164,17 @@ Ordinary keyboards miss keys when many are held at once; for two players, at lea
 
 ## Supported versions
 
-**Only the original US retail disc images are supported for now.** The program knows a game by the SHA-256 of its `default.xbe`; versions not in the table (Japanese, European, modified images) do not run.
+**The original US retail disc images are supported, and Dead or Alive 3's European disc.** The program knows a game by the SHA-256 of its `default.xbe`; versions not in the table (other Japanese and European images, modified ones) do not run.
 
 | Disc | SHA-256 of `default.xbe` |
 |---|---|
 | Ultimate, one disc | `07e468c8e535696e69764404427729a11b41fe21233695bb227bcb1ff97fa288` |
 | Ultimate, the other | `7d449965fd0a46f64befaad699efea62ccb3b7c9f700497ff6eea726390aad2e` |
 | Dead or Alive 3 | `e523dd15d0765899a43a1824c023e0219d129e9a8b41e8213e4e645755d2bfa3` |
+| Dead or Alive 3, European (Europe, Australia; English, Japanese, German, French, Spanish, Italian) | `2d1b63b072fdefcd97174afeb28a111ce9443633f3f2a12122a8dea3fca037ab` |
 | Dead or Alive Xtreme Beach Volleyball | `053d44e885fa33c1d15d909a533f39dfbd976e97eeaf67e4fdef8438ea7e5c54` |
+
+The European Dead or Alive 3 keeps its saves apart from the US disc's (another title id); its language follows Console language on the Display page, where German, French, Spanish and Italian can be chosen.
 
 ## Reporting problems
 

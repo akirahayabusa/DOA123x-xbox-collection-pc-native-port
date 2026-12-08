@@ -301,7 +301,7 @@ bool install_d3d_hooks(const BuildProfile &profile)
     if (profile.tables)
         for (const AuxLayout &l : kAuxLayouts)
             if (!strcmp(l.xbe, profile.tables)) g_layout = l.layout;
-    if (profile.game == Game::DeadOrAlive3) old_xdk_install();
+    if (profile.game == Game::DeadOrAlive3) old_xdk_install(running_xbe_library("D3D8")); // US 3925, Europe 4134
     // Addresses a build does not fix (the bundled programs keep these in their device object): the loader's own memory.
     static float s_vs_constants[192][4];
     static uint32_t s_push_segment;

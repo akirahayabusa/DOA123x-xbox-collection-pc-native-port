@@ -17,6 +17,16 @@
 // The loader works on tables in 5849's order, its own memory here. The program writes only simple states into the library's
 // table itself (inline, before or after it calls SetRenderState_Simple), so those are copied in before anything is drawn;
 // it reads the others (to save and restore them), so what the functions set is also written to its table.
+//
+// Its European disc (2002-02) is built again with D3D8 1.0.4134, between the two (docs/04 of the DOA port project):
+// - Render states: still 82 simple ones, then 35 deferred (SWAPFILTER after PATCHSEGMENTS: SetRenderStateNotInline 0x1DE820,
+//   limits 0x52 and 0x75), PSTEXTUREMODES at 117 and MULTISAMPLEMODE / MULTISAMPLERENDERTARGETMODE as later, SAMPLEALPHA
+//   not yet: 146 in all (D3D_RecordStateBlock 0x1E9BBA: 0x92). XbSymbolDatabase's 22 state addresses agree.
+// - Texture stage states and operations as 5849's (SetTextureStageStateNotInline 0x1DF130: COLOROP is 12; the combiner's
+//   switch 0x1E9687 has DOA2's cases).
+// - The program writes deferred render and texture states into the library's tables itself, as later programs do, so
+//   those are copied in too; the calls that return objects are shaped as 3925's; Swap, not Present; the index data is
+//   three dwords before the texture states (SetIndices 0x1DE1C0); DirectSound's mix bins are structures.
 #include "d3d/d3d_3925.h"
 
 #include "d3d/device.h"
@@ -49,56 +59,82 @@ uint32_t *g_old_render_state, *g_old_texture_state;
 
 namespace {
 
-constexpr uint32_t OLD_SIMPLE = 82, OLD_COMPLEX = 116, OLD_MAX = 144, OLD_MULTISAMPLETYPE = 134;
-constexpr uint32_t NONE = ~0u;
+constexpr uint32_t NONE = ~0u, OLD_SIMPLE = 82;
+
+// What differs between the two old builds (the comment above)
+struct OldXdk {
+    uint32_t build;          // D3D8's
+    uint32_t complex;        // PSTEXTUREMODES: the first state set through a function of its own
+    uint32_t ms_end;         // the end of the states numbered from PSTEXTUREMODES as later (.. MULTISAMPLEMASK / RENDERTARGETMODE)
+    bool ms_type;            // MULTISAMPLETYPE at ms_end (3925), replaced later by the two after MULTISAMPLEMASK
+    uint32_t max;            // render states in all
+    bool old_textures;       // texture stage states and operations numbered the old way
+    bool inline_deferred;    // the program writes deferred render and texture states into the tables itself
+    int index_data;          // D3D__IndexData: dwords before the texture states
+    uint32_t sb_flags, sb_size; // the state block flags (D3D_ClearStateBlockFlags) and their bytes
+    bool mask_bins;          // DirectSound's mix bins are a bit mask (CreateSoundBuffer, SetMixBins)
+};
+const OldXdk k3925 = {3925, 116, 134, true, 144, true, false, -1, 0x001C33A8, 516, true};
+const OldXdk k4134 = {4134, 117, 137, false, 146, false, true, -3, 0x001EE7D8, 520, false};
+const OldXdk *g_x = &k3925;
 
 uint32_t g_rs[XRS_MAX], g_ts[4 * 32]; // 5849's order
 
 uint32_t rs_new(uint32_t old)
 {
     if (old < OLD_SIMPLE) return old;
-    if (old < OLD_COMPLEX) return old - OLD_SIMPLE + XRS_FOGENABLE;                         // .. PATCHSEGMENTS
-    if (old < OLD_MULTISAMPLETYPE) return old - OLD_COMPLEX + XRS_PSTEXTUREMODES;           // .. MULTISAMPLEMASK
-    if (old == OLD_MULTISAMPLETYPE) return NONE;
-    if (old < OLD_MULTISAMPLETYPE + 3) return old - (OLD_MULTISAMPLETYPE + 1) + XRS_SHADOWFUNC; // SHADOWFUNC, LINEWIDTH
-    if (old < OLD_MAX) return old - (OLD_MULTISAMPLETYPE + 3) + XRS_DXT1NOISEENABLE;        // .. DONOTCULLUNCOMPRESSED
+    if (old < g_x->complex) return old - OLD_SIMPLE + XRS_FOGENABLE;             // .. PATCHSEGMENTS (4134: SWAPFILTER)
+    if (old < g_x->ms_end) return old - g_x->complex + XRS_PSTEXTUREMODES;       // .. MULTISAMPLEMASK (4134: RENDERTARGETMODE)
+    if (g_x->ms_type && old == g_x->ms_end) return NONE;                          // MULTISAMPLETYPE
+    const uint32_t shadow = g_x->ms_end + (g_x->ms_type ? 1 : 0);
+    if (old < shadow + 2) return old - shadow + XRS_SHADOWFUNC;                   // SHADOWFUNC, LINEWIDTH
+    if (old < g_x->max) return old - (shadow + 2) + XRS_DXT1NOISEENABLE;          // .. DONOTCULLUNCOMPRESSED
     return NONE;
 }
 
 uint32_t rs_old(uint32_t state) // by 5849's number
 {
     static uint32_t map[XRS_MAX];
-    static bool made;
-    if (!made) {
+    static const OldXdk *made;
+    if (made != g_x) {
         for (uint32_t &m : map) m = NONE;
-        for (uint32_t i = 0; i < OLD_MAX; i++)
+        for (uint32_t i = 0; i < g_x->max; i++)
             if (rs_new(i) != NONE) map[rs_new(i)] = i;
-        made = true;
+        made = g_x;
     }
     return state < XRS_MAX ? map[state] : NONE;
 }
 
-// COLOROP, COLORARG0-2, ALPHAOP, ALPHAARG0-2, RESULTARG, TEXTURETRANSFORMFLAGS, ADDRESSU-W, MAG/MIN/MIPFILTER,
+// 3925: COLOROP, COLORARG0-2, ALPHAOP, ALPHAARG0-2, RESULTARG, TEXTURETRANSFORMFLAGS, ADDRESSU-W, MAG/MIN/MIPFILTER,
 // MIPMAPLODBIAS, MAXMIPLEVEL, MAXANISOTROPY, COLORKEYOP, COLORSIGN, ALPHAKILL
-uint32_t ts_new(uint32_t old) { return old < 10 ? old + 12 : old < 22 ? old - 10 : old; }
-uint32_t op_new(uint32_t op) { return op >= 13 && op <= 15 ? op + 1 : op == 16 ? 13 : op; }
-uint32_t op_old(uint32_t op) { return op >= 14 && op <= 16 ? op - 1 : op == 13 ? 16 : op; }
-bool is_op(uint32_t old_type) { return old_type == 0 || old_type == 4; } // COLOROP, ALPHAOP
-uint32_t ts_old(uint32_t type) { return type < 12 ? type + 10 : type < 22 ? type - 12 : type; }
+uint32_t ts_new(uint32_t old) { return !g_x->old_textures ? old : old < 10 ? old + 12 : old < 22 ? old - 10 : old; }
+uint32_t op_new(uint32_t op) { return !g_x->old_textures ? op : op >= 13 && op <= 15 ? op + 1 : op == 16 ? 13 : op; }
+uint32_t op_old(uint32_t op) { return !g_x->old_textures ? op : op >= 14 && op <= 16 ? op - 1 : op == 13 ? 16 : op; }
+bool is_op(uint32_t old_type) { return g_x->old_textures ? old_type == 0 || old_type == 4 : old_type == 12 || old_type == 16; }
+uint32_t ts_old(uint32_t type) { return !g_x->old_textures ? type : type < 12 ? type + 10 : type < 22 ? type - 12 : type; }
 
 } // namespace
 
-void old_xdk_install()
+void old_xdk_install(uint32_t d3d8_build)
 {
+    g_x = d3d8_build >= 4134 ? &k4134 : &k3925;
     g_old_render_state = (uint32_t *)(uintptr_t)g_layout.render_state;
     g_old_texture_state = (uint32_t *)(uintptr_t)g_layout.texture_state;
     g_layout.render_state = (uint32_t)(uintptr_t)g_rs;
     g_layout.texture_state = (uint32_t)(uintptr_t)g_ts;
-    logf("hooks: an XDK before 4034: render and texture states are translated (the program's tables at %p and %p)",
-         g_old_render_state, g_old_texture_state);
+    logf("hooks: D3D8 %u (XDK %u's numbering): render and texture states are translated (the program's tables at %p and %p)",
+         d3d8_build, g_x->build, g_old_render_state, g_old_texture_state);
 }
 
-void old_xdk_sync_in_slow() { memcpy(g_rs, g_old_render_state, OLD_SIMPLE * 4); }
+void old_xdk_sync_in_slow()
+{
+    memcpy(g_rs, g_old_render_state, OLD_SIMPLE * 4);
+    if (!g_x->inline_deferred) return;
+    for (uint32_t i = OLD_SIMPLE; i < g_x->complex; i++) g_rs[rs_new(i)] = g_old_render_state[i];
+    memcpy(g_ts, g_old_texture_state, sizeof g_ts); // 5849's order there too
+}
+
+bool old_xdk_mask_bins() { return g_old_render_state && g_x->mask_bins; }
 
 void old_xdk_stored(uint32_t state)
 {
@@ -145,8 +181,8 @@ void __stdcall SetTextureState_Deferred(uint32_t Stage, uint32_t Type, uint32_t 
 void __stdcall SetRenderState_MultiSampleType(uint32_t Value)
 {
     DTRACE("0x%x", Value);
-    if (g_old_render_state[OLD_MULTISAMPLETYPE] != Value) logf("[d3d] D3DRS_MULTISAMPLETYPE = 0x%x: only stored", Value);
-    g_old_render_state[OLD_MULTISAMPLETYPE] = Value;
+    if (g_old_render_state[g_x->ms_end] != Value) logf("[d3d] D3DRS_MULTISAMPLETYPE = 0x%x: only stored", Value);
+    g_old_render_state[g_x->ms_end] = Value;
 }
 
 void __stdcall SetVertexShaderConstant(int Register, const float *pConstantData, uint32_t ConstantCount)
@@ -219,14 +255,14 @@ HRESULT __stdcall VolumeTexture_LockBox(PixelContainer *pThis, uint32_t Level, L
     return D3D_OK;
 }
 
-// The indices' address is D3D__IndexData, the dword before the texture states: inline DrawIndexedPrimitive adds the start
-// index to it. The base vertex goes where later libraries keep it, for DrawIndexedVertices.
+// The indices' address is D3D__IndexData, just before the texture states (3925: the dword before; 4134: three before):
+// inline DrawIndexedPrimitive adds the start index to it. The base vertex goes where later libraries keep it, for DrawIndexedVertices.
 Resource *g_indices;
 HRESULT __stdcall SetIndices(Resource *pIndexData, uint32_t BaseVertexIndex)
 {
     DTRACE("%p, %u", pIndexData, BaseVertexIndex);
     g_indices = pIndexData;
-    g_old_texture_state[-1] = pIndexData ? pIndexData->Data : 0;
+    g_old_texture_state[g_x->index_data] = pIndexData ? pIndexData->Data : 0;
     *(uint32_t *)(g_dev + DEV_BASEVERTEX) = BaseVertexIndex;
     return D3D_OK;
 }
@@ -260,10 +296,12 @@ HRESULT __stdcall Present(const void *pSourceRect, const void *pDestRect, void *
 
 // ---- state blocks (D3DX's sprites: the menus) ----
 // Between BeginStateBlock and EndStateBlock states are set as always, and the inline part of each setter marks the state in a
-// table of flags (0x1C33A8, 516 bytes: D3D_ClearStateBlockFlags 0x1BE5C0); EndStateBlock keeps the values of the marked ones
-// (D3D_RecordStateBlock 0x1BE60A), CaptureStateBlock their values now, ApplyStateBlock sets them.
-constexpr uint32_t FLAGS = 0x001C33A8, FLAG_PS = 4, FLAG_VS = 5, FLAG_INDICES = 6, FLAG_STREAMS = 7, FLAG_PSC = 23, FLAG_VSC = 39,
-                   FLAG_RS = 231, FLAG_TS = 375, FLAG_REST = 503, FLAGS_SIZE = 516;
+// table of flags (3925: 0x1C33A8, 516 bytes: D3D_ClearStateBlockFlags 0x1BE5C0; 4134: 0x1EE7D8, 520: 0x1E9B70); EndStateBlock
+// keeps the values of the marked ones (D3D_RecordStateBlock 0x1BE60A / 0x1E9BBA), CaptureStateBlock their values now,
+// ApplyStateBlock sets them. One flag per render state, then one per texture state (stage-minor).
+constexpr uint32_t FLAG_PS = 4, FLAG_VS = 5, FLAG_INDICES = 6, FLAG_STREAMS = 7, FLAG_PSC = 23, FLAG_VSC = 39, FLAG_RS = 231;
+uint32_t flag_ts() { return FLAG_RS + g_x->max; }
+uint32_t flag_rest() { return flag_ts() + 128; }
 
 struct StateBlock {
     struct Item {
@@ -283,25 +321,25 @@ void capture(StateBlock &b)
         else if (f == FLAG_VS) i.v[0] = g_st.vertex_shader;
         else if (f == FLAG_INDICES) i.v[0] = (uint32_t)(uintptr_t)g_indices, i.v[1] = *(uint32_t *)(g_dev + DEV_BASEVERTEX);
         else if (f < FLAG_PSC) i.v[0] = (uint32_t)(uintptr_t)g_st.streams[f - FLAG_STREAMS].vb, i.v[1] = g_st.streams[f - FLAG_STREAMS].stride;
-        else if (f >= FLAG_RS && f < FLAG_TS) i.v[0] = g_old_render_state[f - FLAG_RS];
-        else if (f >= FLAG_TS && f < FLAG_REST) i.v[0] = g_old_texture_state[(f - FLAG_TS) % 4 * 32 + (f - FLAG_TS) / 4];
+        else if (f >= FLAG_RS && f < flag_ts()) i.v[0] = g_old_render_state[f - FLAG_RS];
+        else if (f >= flag_ts() && f < flag_rest()) i.v[0] = g_old_texture_state[(f - flag_ts()) % 4 * 32 + (f - flag_ts()) / 4];
     }
 }
 
 HRESULT __stdcall BeginStateBlock()
 {
     DTRACE("");
-    memset((void *)(uintptr_t)FLAGS, 0, FLAGS_SIZE);
+    memset((void *)(uintptr_t)g_x->sb_flags, 0, g_x->sb_size);
     return D3D_OK;
 }
 
 HRESULT __stdcall EndStateBlock(StateBlock **pToken)
 {
     auto *b = new StateBlock();
-    const uint8_t *flags = (const uint8_t *)(uintptr_t)FLAGS;
-    for (uint32_t f = 0; f < FLAGS_SIZE; f++) {
+    const uint8_t *flags = (const uint8_t *)(uintptr_t)g_x->sb_flags;
+    for (uint32_t f = 0; f < g_x->sb_size; f++) {
         if (!flags[f]) continue;
-        if ((f >= FLAG_PSC && f < FLAG_RS) || f >= FLAG_REST) {
+        if ((f >= FLAG_PSC && f < FLAG_RS) || f >= flag_rest()) {
             KNOTE_ONCE("EndStateBlock: flag %u (a shader constant, transform, viewport, material) is not kept", f);
             continue;
         }
@@ -330,8 +368,8 @@ HRESULT __stdcall ApplyStateBlock(StateBlock *Token)
         else if (f == FLAG_VS) D3DDevice_SetVertexShader(i.v[0]);
         else if (f == FLAG_INDICES) SetIndices((Resource *)(uintptr_t)i.v[0], i.v[1]);
         else if (f < FLAG_PSC) D3DDevice_SetStreamSource(f - FLAG_STREAMS, (VertexBuffer *)(uintptr_t)i.v[0], i.v[1]);
-        else if (f >= FLAG_RS && f < FLAG_TS) SetRenderState_Deferred(f - FLAG_RS, i.v[0]);
-        else if (f >= FLAG_TS && f < FLAG_REST) SetTextureState_Deferred((f - FLAG_TS) % 4, (f - FLAG_TS) / 4, i.v[0]);
+        else if (f >= FLAG_RS && f < flag_ts()) SetRenderState_Deferred(f - FLAG_RS, i.v[0]);
+        else if (f >= flag_ts() && f < flag_rest()) SetTextureState_Deferred((f - flag_ts()) % 4, (f - flag_ts()) / 4, i.v[0]);
     }
     return D3D_OK;
 }
