@@ -248,3 +248,16 @@ target_link_libraries(launcher_doa PRIVATE d2d1 dwrite windowscodecs ole32 shell
 if(DOA_ICON AND EXISTS "${DOA_ICON}")
   target_sources(launcher_doa PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/doa_icon.rc")
 endif()
+
+# Tests without a game (tools/*_test.cpp): the controller port rules and the two players' keys. Built with the programs,
+# run by ctest and by tools/make_doa_release.ps1 before it packs anything.
+enable_testing()
+add_executable(ports_test ../tools/ports_test.cpp src/input/ports.cpp)
+target_include_directories(ports_test PRIVATE src)
+target_compile_options(ports_test PRIVATE /utf-8 /EHsc)
+add_test(NAME ports COMMAND ports_test)
+add_executable(padkeys_test ../tools/padkeys_test.cpp src/input/padkeys.cpp)
+target_include_directories(padkeys_test PRIVATE src)
+target_compile_definitions(padkeys_test PRIVATE _USER32_ GetAsyncKeyState=test_key) # the test presses the keys itself
+target_compile_options(padkeys_test PRIVATE /utf-8 /EHsc)
+add_test(NAME padkeys COMMAND padkeys_test)

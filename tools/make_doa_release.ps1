@@ -1,11 +1,14 @@
 # Packs Dead or Alive's release: dist\doa-pc-<version>-win32.zip with one folder, DOA-PC\ (launcher, game programs, hayabusa.dll, the
 # files made ahead of seed_doa\, the background pictures, both READMEs, LICENSE.txt), and a -symbols zip to read crash reports with.
 # The version is DOA_VERSION_STRING of loader\CMakeLists.txt. As tools\make_release.ps1, Ninja Gaiden's.
-#   tools\make_doa_release.ps1 -Bin <build>\RelWithDebInfo
-param([Parameter(Mandatory = $true)][string]$Bin)
+# Nothing is packed before tools\doa_checks.ps1 has passed: the launcher's controls, the tests without a game, the
+# launcher's pages, and each game program on the player's own unpacked games (-GameFolder; -NoGames leaves them out).
+#   tools\make_doa_release.ps1 -Bin <build>\RelWithDebInfo -GameFolder <folder of dou, doa3, doa3eu, doa3jp, doax>
+param([Parameter(Mandatory = $true)][string]$Bin, [string]$GameFolder, [switch]$NoGames)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
+if (-not $GameFolder -and -not $NoGames) { throw 'name the unpacked games with -GameFolder <folder>, or say -NoGames to leave the game checks out' }
 if ((Get-Content -LiteralPath "$root\loader\CMakeLists.txt" -Raw) -notmatch 'set\(DOA_VERSION_STRING "([^"]+)"\)') { throw 'no DOA_VERSION_STRING' }
 $version = $Matches[1]
 
@@ -19,6 +22,12 @@ foreach ($p in @('Dead or Alive PC Launcher.exe') + $games) {
     $v = (Get-Item -LiteralPath "$Bin\$p").VersionInfo.ProductVersion
     if ($v -ne $version) { throw "$p is version $v, not ${version}: build again" }
 }
+
+# The checks (they throw at the first failure)
+$check = @{ Bin = $Bin }
+if ($GameFolder) { $check.Games = $GameFolder }
+if ($NoGames) { $check.NoGames = $true }
+& "$PSScriptRoot\doa_checks.ps1" @check
 
 # A program Windows Defender flags is not shipped; with Defender off (another antivirus) it is only said
 $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
