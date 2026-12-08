@@ -72,6 +72,7 @@ const Module kModules[] = {
 };
 constexpr int kModuleCount = 4, kDefaultModule = 1;
 constexpr int kPadPlayers = 4; // the console's controller ports: a button page each (= loader input/padkeys.h)
+const char *const kPadPrefix[kPadPlayers] = {"pad1_", "pad2_", "pad3_", "pad4_"}; // their hayabusa.ini keys' prefix
 
 template <class T> void release(T *&p)
 {
@@ -289,11 +290,18 @@ constexpr UINT_PTR kTimerInstall = 1;
 constexpr UINT_PTR kTimerPads = 2; // a pad's page open: the controllers read again
 constexpr UINT_PTR kTimerScroll = 3; // the page sliding to where the wheel sent it
 constexpr UINT_PTR kTimerSetup = 4;  // the Insignia Setup Assistant or the dashboard running: look again at the console when it ends
+// What the mouse can act on, made as the window is drawn: each control's area and what a click there does, registered by
+// the control itself (button, segmented, drop_list, card's "?", the panels), so none can be drawn without its action.
+// The id is the control's identity, not its dispatch: hover looks, the open list, tests (--show-list). The topmost hit
+// takes the click; a panel or open list puts a whole-window hit under its own, so a click outside it only closes it.
+// An action runs at a later click, when the drawing that made it is gone: it holds copies, never the Painter or its locals.
 struct Hit {
     int id;
     D2D1_RECT_F r;
+    std::function<void()> act; // empty: an area that takes the click and does nothing (inside a panel)
 };
 std::vector<Hit> g_hits;
+constexpr int kHitNone = 0x7fff; // takes the click, does nothing, no hand cursor
 // One-line texts cut short (an ellipsis): where they are on the window and their whole wording, shown when the mouse
 // rests on them (Painter::tip_box)
 struct Tip {
@@ -313,6 +321,18 @@ bool game_running();
 uint16_t kb_key(int player, int input, int slot);
 int pad_source(int player, int button);
 void refresh_saves();
+// actions of controls drawn before their functions (below)
+void set_lang(Lang l);
+void saves_action(int what);
+void saves_result(bool ok, const std::wstring &msg);
+void reset_page(Page p);
+void open_folder(const std::wstring &dir);
+std::wstring backup_root();
+void open_list(int id);
+void close_list();
+void show_page(Page p);
+void ask_yes(int ask);
+void ask_alt(int ask);
 float slider_value(int id)
 {
     if (g.drag == id) return g.drag_value;
@@ -1739,7 +1759,7 @@ struct Painter {
             const float bx = 28.0f + (i % 2) * 92, by = 98.0f + (i / 2) * 28;
             D2D1_RECT_F r = {bx, by, bx + 88, by + 24};
             bool on = g.module == i, hov = g.hover == kHitModule + i;
-            g_hits.push_back({kHitModule + i, r});
+            g_hits.push_back({kHitModule + i, r, [i] { switch_module(i); }});
             if (on) fill(r, kBlood, 0.16f, 3);
             stroke(r, on ? kBlood : kInk3, on ? 0.9f : 1.0f, 3);
             text(S(kModules[i].tab), r, 12.5f, on || hov ? kBone : kAsh, 1.0f,
@@ -1749,7 +1769,7 @@ struct Painter {
         // pages
         for (int i = 0; i < kPageCount; i++) {
             D2D1_RECT_F r = {12, 184.0f + i * 50, kNavW - 13, 184.0f + i * 50 + 44};
-            g_hits.push_back({i, r});
+            g_hits.push_back({i, r, [i] { show_page((Page)i); }});
             bool sel = g.page == i, hov = g.hover == i;
             if (sel) {
                 fill(r, kBlood, 0.13f, 4);
@@ -1766,8 +1786,8 @@ struct Painter {
         }
         // language
         D2D1_RECT_F zh = {28, kH - 56, 76, kH - 28}, en = {80, kH - 56, 128, kH - 28};
-        g_hits.push_back({kHitLangZh, zh});
-        g_hits.push_back({kHitLangEn, en});
+        g_hits.push_back({kHitLangZh, zh, [] { set_lang(Lang::Zh); }});
+        g_hits.push_back({kHitLangEn, en, [] { set_lang(Lang::En); }});
         for (int i = 0; i < 2; i++) {
             D2D1_RECT_F r = i ? en : zh;
             bool on = (g_lang == Lang::En) == (i == 1), hov = g.hover == (i ? kHitLangEn : kHitLangZh);
@@ -1804,7 +1824,11 @@ struct Painter {
         const float row = f.top + 5;
         text(S(t.title), {f.left + 16, row, f.left + 172, row + 30}, 14, kBone, 1.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         text(S(t.note), {f.left + 180, row, f.right - 132, row + 30}, 10, kAsh, 0.82f);
-        segmented(t.base, f.right - 122, row, {S(Str::On), S(Str::Off)}, on ? 0 : 1, 50);
+        // written at once, as the CPU cores (the Start page has no Save button)
+        segmented(t.base, f.right - 122, row, {S(Str::On), S(Str::Off)}, on ? 0 : 1, [key = std::string(t.key)](int i) {
+            port_ini_write(key.c_str(), i ? "0" : "1");
+            g_pending.erase(key);
+        }, 50);
     }
 
     void start_page()
@@ -1824,7 +1848,10 @@ struct Painter {
         // the start button
         bool ready = exists(game_exe()) && exists(g.game);
         D2D1_RECT_F b = {x, 268, x + 236, 326};
-        g_hits.push_back({kHitStart, b});
+        g_hits.push_back({kHitStart, b, [] {
+                              if (unsaved()) g.ask = kAskUnsavedStart; // the game reads the saved settings
+                              else launch_game();
+                          }});
         bool hov = g.hover == kHitStart;
         if (ready) {
             gradient(b, {0, b.top}, rgb(hov ? 0xe0484f : kBlood), {0, b.bottom}, rgb(hov ? 0xb82e37 : 0xa8262f));
@@ -1868,15 +1895,18 @@ struct Painter {
         // (experimental). Saved at once: this page has no Save button.
         float cy = c.bottom + 22;
         text(S(Str::CpuMode), {x, cy, x + 130, cy + 30}, 13.5f, kAsh);
-        segmented(kHitCpuMode, x + 130, cy, {S(Str::CpuSingle), S(Str::CpuAuto)}, port_ini("multicore") == "1" ? 1 : 0, 170);
+        segmented(kHitCpuMode, x + 130, cy, {S(Str::CpuSingle), S(Str::CpuAuto)}, port_ini("multicore") == "1" ? 1 : 0, [](int i) {
+            port_ini_write("multicore", i ? "1" : "0"); // written at once: the Start page has no Save button
+            g_pending.erase("multicore");
+        }, 170);
         text(S(Str::CpuNote), {x + 130, cy + 38, x + 760, cy + 94}, 12, kAsh, 0.8f);
     }
 
-    // A button: primary = blood red, else outlined. Registers its hit when enabled.
-    void button(int id, D2D1_RECT_F r, const std::wstring &label, bool primary, bool enabled = true)
+    // A button: primary = blood red, else outlined. Registers its hit and what a click does when enabled.
+    void button(int id, D2D1_RECT_F r, const std::wstring &label, bool primary, bool enabled, std::function<void()> act)
     {
         bool hov = enabled && g.hover == id;
-        if (enabled) g_hits.push_back({id, r});
+        if (enabled) g_hits.push_back({id, r, std::move(act)});
         if (primary && enabled) {
             gradient(r, {0, r.top}, rgb(hov ? 0xe0484f : kBlood), {0, r.bottom}, rgb(hov ? 0xb82e37 : 0xa8262f));
             stroke(r, 0xe0484f, 0.9f);
@@ -1959,7 +1989,7 @@ struct Painter {
     {
         D2D1_RECT_F q = {x, y, x + 2 * r + 1, y + 2 * r + 1};
         bool hov = g.hover == id;
-        g_hits.push_back({id, {q.left - 4, q.top - 4, q.right + 4, q.bottom + 4}});
+        g_hits.push_back({id, {q.left - 4, q.top - 4, q.right + 4, q.bottom + 4}, [id] { g.help = id; }});
         ID2D1SolidColorBrush *b = nullptr;
         rt->CreateSolidColorBrush(rgb(hov ? kGold : kAsh, hov ? 1.0f : 0.8f), &b);
         if (b) {
@@ -1986,7 +2016,7 @@ struct Painter {
     void ask_panel()
     {
         fill({0, 0, kW, kH}, kInk, 0.72f);
-        g_hits.push_back({kHitAskNo, {0, 0, kW, kH}}); // outside: cancel
+        g_hits.push_back({kHitAskNo, {0, 0, kW, kH}, [] { g.ask = 0; }}); // outside: cancel
         Str title = g.ask == kAskOverwrite ? Str::AskOverwriteTitle : g.ask == kAskNonEmpty ? Str::AskNonEmptyTitle
                   : g.ask == kAskReset   ? Str::ResetTitle
                                          : Str::AskDeleteTitle;
@@ -2014,7 +2044,7 @@ struct Painter {
         fill(p, 0x16141a, 0.98f, 6);
         stroke(p, kInk3, 1.0f, 6);
         fill({p.left, p.top + 6, p.left + 3, p.bottom - 6}, g.ask == kAskDelete || g.ask == kAskUninstall ? kBlood : kGold, 0.85f);
-        g_hits.push_back({0x7fff, p});
+        g_hits.push_back({kHitNone, p});
         text(S(title), {p.left + 34, p.top + 22, p.right - 30, p.top + 58}, 19, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD);
         fill({p.left + 34, p.top + 62, p.left + 64, p.top + 64}, kBlood);
         IDWriteTextFormat *fmt = nullptr;
@@ -2029,17 +2059,25 @@ struct Painter {
             fmt->Release();
         }
         bool unsaved_ask = g.ask == kAskUnsavedStart || g.ask == kAskUnsavedClose; // save / don't save; outside cancels
+        const int ask = g.ask;
         button(unsaved_ask ? kHitAskAlt : kHitAskNo, {p.right - 34 - 120 - 12 - 160, p.bottom - 56, p.right - 34 - 120 - 12, p.bottom - 20},
-               S(unsaved_ask ? Str::DontSave : Str::Cancel), false);
+               S(unsaved_ask ? Str::DontSave : Str::Cancel), false, true, [ask, unsaved_ask] {
+                   g.ask = 0;
+                   if (unsaved_ask) ask_alt(ask);
+               });
         button(kHitAskYes, {p.right - 34 - 120, p.bottom - 56, p.right - 34, p.bottom - 20},
-               S(g.ask == kAskDelete ? Str::MoveToBin : g.ask == kAskReset ? Str::ResetYes : unsaved_ask ? Str::Save : Str::Continue), true);
+               S(g.ask == kAskDelete ? Str::MoveToBin : g.ask == kAskReset ? Str::ResetYes : unsaved_ask ? Str::Save : Str::Continue), true,
+               true, [ask] {
+                   g.ask = 0;
+                   ask_yes(ask);
+               });
     }
 
     // The "?" panel over the window
     void help_panel()
     {
         fill({0, 0, kW, kH}, kInk, 0.72f);
-        g_hits.push_back({kHitHelpClose, {0, 0, kW, kH}}); // a click outside the panel closes it (the panel's own hits come later)
+        g_hits.push_back({kHitHelpClose, {0, 0, kW, kH}, [] { g.help = 0; }}); // a click outside the panel closes it
         bool image = g.help == kHitHelpImage, setting = g.help >= kHitHelpSet && g.help < kHitHelpSet + kSettingHelpCount;
         bool reg = g.help == kHitHelpRegister; // the registration steps: a larger panel
         bool big = reg || (setting && kSettingHelp[g.help - kHitHelpSet].label == Str::DnsCard); // so is DNS's
@@ -2053,7 +2091,7 @@ struct Painter {
         fill(p, 0x16141a, 0.98f, 6);
         stroke(p, kInk3, 1.0f, 6);
         fill({p.left, p.top + 6, p.left + 3, p.bottom - 6}, kGold, 0.85f);
-        g_hits.push_back({0x7fff, p}); // inside the panel: nothing (the topmost hit wins over the close area)
+        g_hits.push_back({kHitNone, p}); // inside the panel: nothing (the topmost hit wins over the close area)
         text(S(title), {p.left + 34, p.top + 22, p.right - 30, p.top + 58}, 19, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD);
         fill({p.left + 34, p.top + 62, p.left + 64, p.top + 64}, kBlood);
         D2D1_RECT_F body = {p.left + 34, p.top + 78, p.right - 34, p.bottom - 74};
@@ -2089,7 +2127,7 @@ struct Painter {
             if (b) b->Release();
             fmt->Release();
         }
-        button(kHitHelpClose, {p.right - 34 - 140, p.bottom - 56, p.right - 34, p.bottom - 20}, S(Str::GotIt), true);
+        button(kHitHelpClose, {p.right - 34 - 140, p.bottom - 56, p.right - 34, p.bottom - 20}, S(Str::GotIt), true, true, [] { g.help = 0; });
     }
 
     void install_page()
@@ -2102,15 +2140,15 @@ struct Painter {
         D2D1_RECT_F c = {x, 146, x + w, 146 + 214};
         float y = card(c, S(Str::FromImage), kHitHelpImage);
         bool busy = installing();
-        auto row = [&](const wchar_t *label, const std::wstring &value, int hit, const wchar_t *btn) {
+        auto row = [&](const wchar_t *label, const std::wstring &value, int hit, const wchar_t *btn, std::function<void()> act) {
             text(label, {c.left + 26, y, c.left + 110, y + 36}, 13.5f, kAsh);
             text(value.empty() ? S(Str::NotChosen) : value, {c.left + 112, y, c.right - 150, y + 36}, 13.5f,
                  value.empty() ? kAsh : kBone, value.empty() ? 0.7f : 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
                  DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
-            button(hit, {c.right - 136, y + 3, c.right - 20, y + 33}, btn, false, !busy);
+            button(hit, {c.right - 136, y + 3, c.right - 20, y + 33}, btn, false, !busy, std::move(act));
             y += 42;
         };
-        row(S(Str::Image), g.iso, kHitPickIso, S(Str::Choose));
+        row(S(Str::Image), g.iso, kHitPickIso, S(Str::Choose), choose_image);
         uint64_t avail = free_space(g.dest);
         bool room = g.iso_need && avail >= space_needed();
         if (g.iso_need) {
@@ -2138,14 +2176,14 @@ struct Painter {
             swprintf(pct, 64, L"  \x00B7  %.1f / %.1f GB  \x00B7  %d%%", g.prog.done / 1073741824.0, g.prog.total / 1073741824.0, (int)(f * 100));
             text(std::wstring(b) + pct + L"  \x00B7  " + cur, {c.left + 26, y + 18, c.right - 150, y + 44}, 12.5f, kAsh, 1.0f,
                  DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
-            button(kHitCancel, {c.right - 136, y - 6, c.right - 20, y + 26}, S(Str::Cancel), false);
+            button(kHitCancel, {c.right - 136, y - 6, c.right - 20, y + 26}, S(Str::Cancel), false, true, [] { g.prog.cancel = true; });
         } else {
-            button(kHitInstall, {c.left + 26, y - 6, c.left + 206, y + 34}, S(Str::StartInstall), true, room);
+            button(kHitInstall, {c.left + 26, y - 6, c.left + 206, y + 34}, S(Str::StartInstall), true, room, request_install);
             if (!g.status.empty())
                 text(g.status, {c.left + 222, y - 6, c.right - 20, y + 34}, 13, g.status_bad ? kBlood : kBone, g.status_bad ? 1.0f : 0.9f);
         }
         if (g.offer_delete && !busy)
-            button(kHitDeleteIso, {c.left + 26, c.bottom - 46, c.left + 286, c.bottom - 16}, S(Str::DeleteImage), false);
+            button(kHitDeleteIso, {c.left + 26, c.bottom - 46, c.left + 286, c.bottom - 16}, S(Str::DeleteImage), false, true, [] { g.ask = kAskDelete; });
 
         // the game folder: where an install goes and where the game starts from
         D2D1_RECT_F c2 = {x, 382, x + w, 382 + 128};
@@ -2154,8 +2192,8 @@ struct Painter {
         text(folder_of(g.game), {c2.left + 26, y2, c2.right - 270, y2 + 30}, 13.5f, kBone, 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
              nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
         bool is_default = _wcsicmp(folder_of(g.game).c_str(), default_game_folder().c_str()) == 0;
-        button(kHitDefaultPath, {c2.right - 256, y2 + 1, c2.right - 146, y2 + 31}, S(Str::DefaultPath), false, !busy && !is_default);
-        button(kHitPickGame, {c2.right - 136, y2 + 1, c2.right - 20, y2 + 31}, S(Str::Change), false, !busy);
+        button(kHitDefaultPath, {c2.right - 256, y2 + 1, c2.right - 146, y2 + 31}, S(Str::DefaultPath), false, !busy && !is_default, [] { set_game_folder(default_game_folder()); });
+        button(kHitPickGame, {c2.right - 136, y2 + 1, c2.right - 20, y2 + 31}, S(Str::Change), false, !busy, choose_existing);
         text(!have ? std::wstring(S(Str::NotInstalledHere))
                    : g.game_ok ? std::wstring(S(mod().edition == install::Edition::Ultimate ? Str::GameCheckedUltimate
                                                 : mod().edition == install::Edition::Doa3   ? (g.game_region == install::Region::Europe ? Str::GameCheckedDoa3Eu
@@ -2173,10 +2211,13 @@ struct Painter {
             text(g.tu_dir.empty() ? S(Str::NotChosen) : g.tu_dir, {cu.left + 112, yu, cu.right - 150, yu + 36}, 13.5f,
                  g.tu_dir.empty() ? kAsh : kBone, g.tu_dir.empty() ? 0.7f : 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
                  DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
-            button(kHitPickTu, {cu.right - 136, yu + 3, cu.right - 20, yu + 33}, S(Str::ChooseFolder), false, !busy);
+            button(kHitPickTu, {cu.right - 136, yu + 3, cu.right - 20, yu + 33}, S(Str::ChooseFolder), false, !busy, [] {
+                std::wstring d;
+                if (pick(true, &d)) g.tu_dir = d, g.tu_result.clear();
+            });
             yu += 44;
-            button(kHitInstallTu, {cu.left + 26, yu, cu.left + 176, yu + 36}, S(Str::TuInstall), true, !busy && !g.tu_dir.empty());
-            button(kHitExportTu, {cu.left + 184, yu, cu.left + 284, yu + 36}, S(Str::TuExport), false, !busy && !g.content.empty());
+            button(kHitInstallTu, {cu.left + 26, yu, cu.left + 176, yu + 36}, S(Str::TuInstall), true, !busy && !g.tu_dir.empty(), install_update_now);
+            button(kHitExportTu, {cu.left + 184, yu, cu.left + 284, yu + 36}, S(Str::TuExport), false, !busy && !g.content.empty(), [] { export_update_now(); });
             const bool known = g.tu_state == install::UpdateState::Known, other = g.tu_state == install::UpdateState::Other;
             std::wstring st = !g.tu_result.empty() ? g.tu_result : S(known ? Str::TuHave : other ? Str::TuOther : Str::TuNone);
             text(st, {cu.left + 296, yu, cu.right - 206, yu + 36}, 13,
@@ -2190,7 +2231,7 @@ struct Painter {
             wchar_t count[32];
             swprintf(count, 32, S(Str::UninstallCount), (int)g.content.size());
             drop_list(kHitUninstall, cu.right - 196, yu + 2, {176, 320, 0, 0},
-                      {S(Str::UninstallBox), L"", g.content.empty() ? L"" : count}, rows, -1, L"");
+                      {S(Str::UninstallBox), L"", g.content.empty() ? L"" : count}, rows, -1, L"", ask_uninstall); // asked first
             top = cu.bottom + 16;
         }
         // what is installed, all four at a glance
@@ -2208,7 +2249,8 @@ struct Painter {
 
     // A row of options; returns nothing, registers base + i for each
     // enabled false: dimmed and not clickable, the choice still shown faintly (the console's analog sound with digital on)
-    void segmented(int base, float x, float y, const std::vector<std::wstring> &opts, int sel, float w = 104, bool enabled = true)
+    void segmented(int base, float x, float y, const std::vector<std::wstring> &opts, int sel, std::function<void(int)> pick,
+                   float w = 104, bool enabled = true)
     {
         for (size_t i = 0; i < opts.size(); i++) {
             D2D1_RECT_F r = {x + i * (w + 6), y, x + i * (w + 6) + w, y + 30};
@@ -2219,7 +2261,7 @@ struct Painter {
                 text(opts[i], r, 13, kAsh, 0.45f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
                 continue;
             }
-            g_hits.push_back({base + (int)i, r});
+            g_hits.push_back({base + (int)i, r, [pick, i] { pick((int)i); }});
             if (on) {
                 fill(r, kBlood, 0.22f, 3);
                 stroke(r, kBlood, 0.9f, 3);
@@ -2230,6 +2272,15 @@ struct Painter {
             text(opts[i], r, 13, on || hov ? kBone : kAsh, 1.0f, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
                  nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
         }
+    }
+
+    // On / Off for a hayabusa.ini switch (1 / 0), on_default when it is not set; a click sets it
+    void on_off(int base, float x, float y, const char *key, bool on_default)
+    {
+        const std::string v = port_ini(key);
+        const bool on = v.empty() ? on_default : v != "0";
+        segmented(base, x, y, {S(Str::On), S(Str::Off)}, on ? 0 : 1,
+                  [k = std::string(key)](int i) { port_ini_set(k.c_str(), i ? "0" : "1"); }, 72);
     }
 
     // A settings page's title, its note, and its card; returns the card's content top. The rows are 40 high.
@@ -2245,9 +2296,9 @@ struct Painter {
         else text(S(Str::AppliesNext), {x + 60, 88, x + w - 380, 112}, 12.5f, kAsh, 0.85f);
         // Save / Discard (enabled with unsaved changes, on any page) and Restore defaults (this page only, reset_page)
         bool dirty = unsaved();
-        button(kHitSave, {x + w - 110, 66, x + w, 102}, S(Str::Save), true, dirty);
-        button(kHitDiscard, {x + w - 110 - 10 - 120, 66, x + w - 120, 102}, S(Str::Discard), false, dirty);
-        button(kHitResetPage, {x + w - 230 - 10 - 120, 66, x + w - 240, 102}, S(Str::ResetPage), false);
+        button(kHitSave, {x + w - 110, 66, x + w, 102}, S(Str::Save), true, dirty, save_settings);
+        button(kHitDiscard, {x + w - 110 - 10 - 120, 66, x + w - 120, 102}, S(Str::Discard), false, dirty, discard_settings);
+        button(kHitResetPage, {x + w - 230 - 10 - 120, 66, x + w - 240, 102}, S(Str::ResetPage), false, true, [] { g.ask = kAskReset; });
         *card_out = {x, 124, x + w, 124 + 50 + rows * 40.0f + 8};
         return card(*card_out, S(heading), help_id(heading));
     }
@@ -2272,7 +2323,8 @@ struct Painter {
         // hayabusa.ini fullscreen_res: fullscreen and borderless at the screen's size (default) or at the window size,
         // scaled up (loader d3d/host.cpp frame_layout, exclusive_mode), for slow machines
         label(Str::FsRes);
-        segmented(kHitFsRes, cx, y, {S(Str::SizeScreen), S(Str::FsAtWindow)}, port_ini("fullscreen_res") == "window" ? 1 : 0, 96);
+        segmented(kHitFsRes, cx, y, {S(Str::SizeScreen), S(Str::FsAtWindow)}, port_ini("fullscreen_res") == "window" ? 1 : 0,
+                  [](int i) { port_ini_set("fullscreen_res", i ? "window" : "screen"); }, 96);
         text(S(Str::FsResNote), {cx + 2 * 102 + 12, y, right, y + 30}, 12, kAsh, 0.7f);
         y += 40;
         label(Str::Brightness);
@@ -2295,12 +2347,16 @@ struct Painter {
         setting_label(Str::AudioRow, lx, y2, cx);
         std::string am = port_ini("audio_mode");
         segmented(kHitAudioMode, cx, y2, {S(Str::AudioMono), S(Str::AudioStereo), S(Str::AudioSurround)},
-                  am == "mono" ? 0 : am == "surround" ? 2 : 1, 104, !ac3 && !dts);
+                  am == "mono" ? 0 : am == "surround" ? 2 : 1,
+                  [](int i) { port_ini_set("audio_mode", i == 0 ? "mono" : i == 1 ? "stereo" : "surround"); }, 104, !ac3 && !dts);
         if (ac3 || dts) text(S(Str::AudioDigitalNote), {cx + 3 * 110 + 6, y2, c2.right - 20, y2 + 30}, 12, kAsh, 0.7f);
         y2 += 40;
         setting_label(Str::DigitalRow, lx, y2, cx);
         segmented(kHitDigital, cx, y2, {S(Str::Off), L"Dolby Digital", L"DTS", S(Str::DigitalBoth)},
-                  ac3 && dts ? 3 : dts ? 2 : ac3 ? 1 : 0);
+                  ac3 && dts ? 3 : dts ? 2 : ac3 ? 1 : 0, [](int k) { // off, Dolby Digital, DTS, both
+                      port_ini_set("audio_ac3", k == 1 || k == 3 ? "1" : "0");
+                      port_ini_set("audio_dts", k >= 2 ? "1" : "0");
+                  });
     }
 
     // The console's language (hayabusa.ini language: the Xbox's XC_LANGUAGE numbers 1-6): the US discs have English and
@@ -2313,7 +2369,8 @@ struct Painter {
         int sel = lang >= 1 && lang <= 6 ? lang - 1 : 0;
         std::vector<ListRow> rows;
         for (int i = 0; i < 6; i++) rows.push_back({names[i], L"", i == 0 ? S(Str::LangDefault) : L""});
-        drop_list(kHitSysLang, x, y, {200, 340, 0, 0}, {rows[sel].a, L"", L""}, rows, sel, S(Str::SysLangNote));
+        drop_list(kHitSysLang, x, y, {200, 340, 0, 0}, {rows[sel].a, L"", L""}, rows, sel, S(Str::SysLangNote),
+                  [](int row) { port_ini_set("language", std::to_string(row + 1)); });
     }
 
     // A value slider over the loader's range (kSliderMin - kSliderMax), with a mark at 1.00 (no change) and the
@@ -2322,7 +2379,7 @@ struct Painter {
     {
         const float w = kSliderW, cy = y + 15;
         bool hot = g.hover == id || g.drag == id;
-        g_hits.push_back({id, {x - 10, y, x + w + 10, y + 30}});
+        g_hits.push_back({id, {x - 10, y, x + w + 10, y + 30}, nullptr}); // dragged: WM_LBUTTONDOWN
         auto px = [&](float v) { return x + (v - kSliderMin) / (kSliderMax - kSliderMin) * w; };
         fill({x, cy - 2, x + w, cy + 2}, kInk3, 1.0f, 2);
         float one = px(1.0f), at = px(value);
@@ -2347,7 +2404,10 @@ struct Painter {
                                      {S(Str::ModeFullscreen), S(Str::ModeFullscreenNote)},
                                      {S(Str::ModeBorderless), S(Str::ModeBorderlessNote)}};
         int sel = fs == "2" ? 1 : fs == "1" ? 2 : 0;
-        drop_list(kHitMode, x, y, {200, 540, 110, 0}, rows[sel], rows, sel, L"");
+        // fullscreen_kind (where Alt+Enter goes from a window) is the game's: entering a fullscreen makes the other one
+        // next (loader d3d/host.cpp switch_display)
+        drop_list(kHitMode, x, y, {200, 540, 110, 0}, rows[sel], rows, sel, L"",
+                  [](int row) { port_ini_set("fullscreen", row == 0 ? "0" : row == 1 ? "2" : "1"); });
     }
 
     // Aspect ratio: hayabusa.ini widescreen = 1 (16:9) / 0 (4:3); the window sizes below follow it
@@ -2355,7 +2415,12 @@ struct Painter {
     {
         std::vector<ListRow> rows = {{aspect_name(0), S(Str::Aspect169Note)}, {aspect_name(1), S(Str::Aspect43Note)}};
         int sel = aspect_index();
-        drop_list(kHitAspect, x, y, {200, 340, 80, 0}, {rows[sel].a, L"", rows[sel].b}, rows, sel, S(Str::AspectNote));
+        drop_list(kHitAspect, x, y, {200, 340, 80, 0}, {rows[sel].a, L"", rows[sel].b}, rows, sel, S(Str::AspectNote), [](int row) {
+            if (row == aspect_index()) return;
+            port_ini_set("widescreen", row ? "0" : "1");
+            port_ini_set("aspect", "16:9");
+            port_ini_set("window", "auto"); // a fixed size belongs to the other shape
+        });
     }
 
     // Window size (the client area, used in window mode): auto = what the game picks, the largest whole multiple of
@@ -2401,7 +2466,10 @@ struct Painter {
         }
         ListRow shown = sel ? rows[sel] : ListRow{S(Str::SizeAuto), L"", dims(auto_w, auto_h)};
         if (screen && g_monitor_w > 0) shown = {S(Str::SizeScreen), L"", dims(g_monitor_w, g_monitor_h)};
-        drop_list(kHitWin, x, y, {200, 380, 110, 270}, shown, rows, sel, S(at_window ? Str::WindowFsRes : Str::WindowOnly));
+        drop_list(kHitWin, x, y, {200, 380, 110, 270}, shown, rows, sel, S(at_window ? Str::WindowFsRes : Str::WindowOnly), [](int row) {
+            const int(*sizes)[2] = kWins[aspect_index()];
+            port_ini_set("window", row ? std::to_string(sizes[row][0]) + "x" + std::to_string(sizes[row][1]) : std::string("auto"));
+        });
     }
 
     // Graphics: how the picture is made
@@ -2418,7 +2486,7 @@ struct Painter {
         shadow_list(cx, y - 2);
         y += 40;
         label(Str::ShadowSoft); // hayabusa.ini shadowsoft: the shadow map's percentage-closer filtering (loader d3d/pshader.cpp)
-        segmented(kHitShadowSoft, cx, y, {S(Str::On), S(Str::Off)}, port_ini("shadowsoft") == "0" ? 1 : 0, 72);
+        on_off(kHitShadowSoft, cx, y, "shadowsoft", true);
         y += 40;
         label(Str::TexFilter);
         aniso_list(cx, y - 2);
@@ -2435,31 +2503,32 @@ struct Painter {
         }
         y += 40;
         label(Str::VSync); // hayabusa.ini vsync: off by default (frames paced by the Xbox vblank alone)
-        segmented(kHitVsync, cx, y, {S(Str::On), S(Str::Off)}, port_ini("vsync") == "1" ? 0 : 1, 72);
+        on_off(kHitVsync, cx, y, "vsync", false);
         text(S(Str::VSyncNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
         y += 40;
         label(Str::Exclusive60); // hayabusa.ini exclusive_60hz: 60 Hz in borderless and exclusive + vsync on a faster screen (on unless 0)
-        segmented(kHitExcl60, cx, y, {S(Str::On), S(Str::Off)}, port_ini("exclusive_60hz") == "0" ? 1 : 0, 72);
+        on_off(kHitExcl60, cx, y, "exclusive_60hz", true);
         text(S(Str::Exclusive60Note), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
         y += 40;
         label(Str::PresentEarly); // hayabusa.ini low_latency_present: the Present before the vblank wait (off unless 1, since 2.2.34)
-        segmented(kHitPresent, cx, y, {S(Str::On), S(Str::Off)}, port_ini("low_latency_present") == "1" ? 0 : 1, 72);
+        on_off(kHitPresent, cx, y, "low_latency_present", false);
         text(S(Str::PresentEarlyNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
         y += 40;
         label(Str::SeamFill); // hayabusa.ini seamfill: off unless set
-        segmented(kHitSeam, cx, y, {S(Str::On), S(Str::Off)}, port_ini("seamfill") == "1" ? 0 : 1, 72);
+        on_off(kHitSeam, cx, y, "seamfill", false);
         y += 40;
         label(Str::EffectsNative); // hayabusa.ini effectsnative: the small effect buffers (2 Ultimate's glow) at their Xbox size
-        segmented(kHitFx, cx, y, {S(Str::On), S(Str::Off)}, port_ini("effectsnative") == "1" ? 0 : 1, 72);
+        on_off(kHitFx, cx, y, "effectsnative", false);
         y += 40;
         label(Str::PerfHud); // hayabusa.ini perfhud: the loader's overlay (d3d/perfhud.cpp)
-        segmented(kHitHud, cx, y, {S(Str::On), S(Str::Off)}, port_ini("perfhud") == "1" ? 0 : 1, 72);
+        on_off(kHitHud, cx, y, "perfhud", false);
         text(S(Str::PerfHudNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
         y += 40;
         label(Str::CompileBudget); // hayabusa.ini compile_budget: ms a frame compiled at once, the rest on threads (-1 off; experimental)
         {
             std::string b = port_ini("compile_budget");
-            segmented(kHitBudget, cx, y, {S(Str::On), S(Str::Off)}, !b.empty() && atof(b.c_str()) >= 0 ? 0 : 1, 72);
+            segmented(kHitBudget, cx, y, {S(Str::On), S(Str::Off)}, !b.empty() && atof(b.c_str()) >= 0 ? 0 : 1,
+                      [](int i) { port_ini_set("compile_budget", i ? "-1" : "4"); }, 72);
         }
         text(S(Str::CompileBudgetNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
 
@@ -2470,7 +2539,7 @@ struct Painter {
         D2D1_RECT_F c3 = {c.left, c2.bottom + 14, c.right, c2.bottom + 14 + 100};
         float y3 = card(c3, S(Str::ClearCache));
         text(S(Str::ClearCacheNote), {lx, y3, c3.right - 280, y3 + 48}, 12.5f, kAsh, 0.8f);
-        button(kHitClearCache, {c3.right - 246, y3, c3.right - 26, y3 + 32}, S(Str::ClearCacheButton), false);
+        button(kHitClearCache, {c3.right - 246, y3, c3.right - 26, y3 + 32}, S(Str::ClearCacheButton), false, true, clear_shader_cache);
     }
 
     // Anti-aliasing: off, FXAA (hayabusa.ini aa = 1, the default) or MSAA 2x / 4x / 8x (msaa; the highest Direct3D 9 counts
@@ -2483,7 +2552,10 @@ struct Painter {
             rows.push_back({L"MSAA " + std::to_wstring(kMsaaLevels[i]) + L"\u00D7", S(Str::AaMsaaRow)});
             if (msaa == kMsaaLevels[i]) sel = 2 + i;
         }
-        drop_list(kHitAa, x, y, {200, 380, 110, 0}, {rows[sel].a, L"", L""}, rows, sel, S(Str::AaNote));
+        drop_list(kHitAa, x, y, {200, 380, 110, 0}, {rows[sel].a, L"", L""}, rows, sel, S(Str::AaNote), [](int row) {
+            port_ini_set("aa", row == 1 ? "1" : "0"); // off, FXAA, MSAA 2x / 4x / 8x
+            port_ini_set("msaa", row >= 2 ? std::to_string(kMsaaLevels[row - 2]) : std::string("0"));
+        });
     }
 
     // Shadow quality: the shadow map at 1x (the Xbox's), 4x (default), 8x or 16x its size (hayabusa.ini shadow)
@@ -2497,7 +2569,8 @@ struct Painter {
                                      {S(Str::ShadowUltra), L"", L"16\u00D7"}};
         for (int i = 0; i < 4; i++)
             if (cur == kShadowScales[i]) sel = i;
-        drop_list(kHitShadow, x, y, {200, 340, 90, 0}, {rows[sel].a, L"", rows[sel].c}, rows, sel, S(Str::ShadowNote));
+        drop_list(kHitShadow, x, y, {200, 340, 90, 0}, {rows[sel].a, L"", rows[sel].c}, rows, sel, S(Str::ShadowNote),
+                  [](int row) { port_ini_set("shadow", std::to_string(kShadowScales[row])); });
     }
 
     // Texture filtering: off (as the game sets: linear) or anisotropic 2x-16x (hayabusa.ini aniso)
@@ -2510,7 +2583,8 @@ struct Painter {
             rows.push_back({std::to_wstring(kAnisoLevels[i]) + L"\u00D7", S(Str::AnisoRow)});
             if (cur == kAnisoLevels[i]) sel = i;
         }
-        drop_list(kHitAniso, x, y, {200, 340, 90, 0}, {rows[sel].a, L"", L""}, rows, sel, S(Str::AnisoNote));
+        drop_list(kHitAniso, x, y, {200, 340, 90, 0}, {rows[sel].a, L"", L""}, rows, sel, S(Str::AnisoNote),
+                  [](int row) { port_ini_set("aniso", std::to_string(kAnisoLevels[row])); });
     }
 
     // Render resolution: a list of the window's size and 1x - 10x, each with its size in 16:9 and in 4:3 (the
@@ -2544,7 +2618,15 @@ struct Painter {
             shown = rows[sel];
             if (sel) shown = {shown.a, L"", wide ? shown.b : shown.c, 0}; // the box: the current aspect's size only
         }
-        drop_list(kHitResList, x, y, {240, 440, 140, 290}, shown, rows, sel, S(Str::ResFooter));
+        drop_list(kHitResList, x, y, {240, 440, 140, 290}, shown, rows, sel, S(Str::ResFooter), [](int row) {
+            if (row == 0) {
+                port_ini_set("render", "native");
+                port_ini_set("render_factor", "1.00"); // the in-game PC SETTINGS can leave 1.5 or 2 (x the window)
+            } else {
+                port_ini_set("render", "scale");
+                port_ini_set("scale", std::to_string(row));
+            }
+        });
     }
 
     // The graphics card: the cards that can be chosen (gpu_choices), and what Windows calls each choice
@@ -2554,7 +2636,8 @@ struct Painter {
         for (const GpuChoice &ch : gpu_choices())
             rows.push_back({gpu_label(ch), L"", ch.pref ? S(ch.pref == 2 ? Str::GpuHigh : Str::GpuLow) : L"", 0});
         int sel = gpu_choice_index();
-        drop_list(kHitGpu, x, y, {440, 440, 0, 0}, rows[sel], rows, sel, L"");
+        drop_list(kHitGpu, x, y, {440, 440, 0, 0}, rows[sel], rows, sel, L"",
+                  [](int row) { set_gpu_preference(gpu_choices()[row].pref); });
     }
 
     // One row of a list: the choice on the left; b in a column, c on the right (strong: 1 or 2 = that one brighter)
@@ -2581,8 +2664,9 @@ struct Painter {
     // A drop-down list: the box shows `shown`; a click opens the rows (hit id + 1 + row) under it, over the rest of
     // the page (drawn last, see draw), with an optional note at the bottom. A click anywhere else closes it.
     // The box shows the choice (`shown.a`, and `shown.c` dimmer on the right); the open list is as wide as its rows need
+    // A drop-down list: its box opens and closes it; a row chosen is given to choose (then the list closes)
     void drop_list(int id, float x, float y, const ListShape &sh, const ListRow &shown, const std::vector<ListRow> &rows,
-                   int sel, const std::wstring &note)
+                   int sel, const std::wstring &note, std::function<void(int)> choose)
     {
         D2D1_RECT_F box = {x, y, x + sh.box_w, y + 32};
         bool open = g.list_open == id, hov = g.hover == id || open;
@@ -2600,11 +2684,11 @@ struct Painter {
         else
             text(L"v", {box.right - 28, box.top, box.right - 8, box.bottom}, 11, hov ? kGold : kAsh, 1.0f,
                  DWRITE_FONT_WEIGHT_NORMAL, L"Segoe UI", DWRITE_TEXT_ALIGNMENT_CENTER);
-        g_hits.push_back({id, box});
+        g_hits.push_back({id, box, [id] { open_list(id); }});
         if (!open) return;
-        overlay = [this, id, box, sh, rows, sel, note] {
-            g_hits.push_back({kHitListClose, {0, 0, kW, kH}}); // outside the list: close it
-            g_hits.push_back({id, box});                       // the box again: close it
+        overlay = [this, id, box, sh, rows, sel, note, choose] {
+            g_hits.push_back({kHitListClose, {0, 0, kW, kH}, close_list}); // outside the list: close it
+            g_hits.push_back({id, box, close_list});                       // the box again: close it
             const float rh = 30, note_h = note.empty() ? 0.0f : 40.0f;
             float w = std::max(sh.list_w, sh.box_w);
             const int total = (int)rows.size();
@@ -2637,7 +2721,11 @@ struct Painter {
                 D2D1_RECT_F r = {list.left + 4, list.top + 4 + vi * rh, row_right, list.top + 4 + (vi + 1) * rh};
                 int rid = id + 1 + i;
                 bool on = i == sel, over = !rows[i].off && g.hover == rid;
-                g_hits.push_back({rows[i].off ? 0x7fff : rid, r});
+                if (rows[i].off) g_hits.push_back({kHitNone, r});
+                else g_hits.push_back({rid, r, [choose, i] {
+                                           close_list();
+                                           choose(i);
+                                       }});
                 if (on) fill({r.left, r.top + 7, r.left + 3, r.bottom - 7}, kBlood);
                 if (over) fill(r, kBone, 0.06f, 3);
                 list_row(r, rows[i], on || over, sh);
@@ -2652,7 +2740,7 @@ struct Painter {
             if (!note.empty()) {
                 float ny = list.bottom - 4 - note_h;
                 fill({list.left + 14, ny, list.right - 14, ny + 1}, kInk3);
-                g_hits.push_back({0x7fff, {list.left, ny, list.right, list.bottom}});
+                g_hits.push_back({kHitNone, {list.left, ny, list.right, list.bottom}});
                 text(note, {list.left + 14, ny + 6, list.right - 14, list.bottom - 2}, 11.5f, kAsh, 0.85f); // up to two lines
             }
         };
@@ -2675,7 +2763,10 @@ struct Painter {
         float y = card(c, S(Str::SavesCard), help_id(Str::SavesCard));
         text(S(Str::SavesWhere), {lx, y, vx - 10, y + 32}, 13.5f, kAsh);
         value(save_hdd(), y, c.right - bw - 30, false);
-        button(kHitOpenSaves, {c.right - bw - 20, y, c.right - 20, y + 32}, S(Str::OpenFolder), false);
+        button(kHitOpenSaves, {c.right - bw - 20, y, c.right - 20, y + 32}, S(Str::OpenFolder), false, true, [] {
+            CreateDirectoryW(save_hdd().c_str(), nullptr);
+            open_folder(save_hdd());
+        });
         y += 40;
         text(S(Str::SavesContents), {lx, y, vx - 10, y + 32}, 13.5f, kAsh);
         std::wstring sum = S(Str::SavesNone);
@@ -2689,8 +2780,11 @@ struct Painter {
         const int shown = std::min<int>(3, (int)g.backups.size());
         D2D1_RECT_F c2 = {x, c.bottom + 12, x + w, c.bottom + 12 + 50 + 40 + std::max(1, shown) * 34 + 8};
         y = card(c2, S(Str::BackupCard), help_id(Str::BackupCard));
-        button(kHitBackupNow, {lx, y, lx + bw, y + 32}, S(Str::BackupNow), true, !g.slots.empty());
-        button(kHitOpenBackups, {lx + bw + 12, y, lx + 2 * bw + 52, y + 32}, S(Str::OpenBackups), false);
+        button(kHitBackupNow, {lx, y, lx + bw, y + 32}, S(Str::BackupNow), true, !g.slots.empty(), [] { saves_action(0); });
+        button(kHitOpenBackups, {lx + bw + 12, y, lx + 2 * bw + 52, y + 32}, S(Str::OpenBackups), false, true, [] {
+            CreateDirectoryW(backup_root().c_str(), nullptr);
+            open_folder(backup_root());
+        });
         y += 42;
         if (!shown) text(S(Str::NoBackups), {lx, y, c2.right - 20, y + 30}, 13, kAsh, 0.75f);
         for (int i = 0; i < shown; i++) {
@@ -2703,14 +2797,26 @@ struct Painter {
             text(S(kind), {lx + 175, y, lx + 420, y + 30}, 12.5f, kAsh, 0.85f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
                  DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
             text(b, {lx + 425, y, c2.right - 130, y + 30}, 12.5f, kAsh, 0.85f);
-            button(kHitRestore + i, {c2.right - 120, y + 1, c2.right - 20, y + 29}, S(Str::RestoreBtn), false);
+            button(kHitRestore + i, {c2.right - 120, y + 1, c2.right - 20, y + 29}, S(Str::RestoreBtn), false, true, [i] {
+                g.restore_index = i;
+                if (game_running()) saves_result(false, S(Str::GameRunning));
+                else g.ask = kAskRestore;
+            });
             y += 34;
         }
         // from another folder: an earlier copy of the port, or any folder with an Xbox hard disk's UDATA
         D2D1_RECT_F c3 = {x, c2.bottom + 12, x + w, c2.bottom + 12 + 50 + 50};
         y = card(c3, S(Str::ImportCard), help_id(Str::ImportCard));
         text(S(Str::ImportNote), {lx, y - 4, c3.right - bw - 34, y + 38}, 12.5f, kAsh, 0.85f);
-        button(kHitImport, {c3.right - bw - 20, y, c3.right - 20, y + 32}, S(Str::ChooseFolder), false);
+        button(kHitImport, {c3.right - bw - 20, y, c3.right - 20, y + 32}, S(Str::ChooseFolder), false, true, [] {
+            std::wstring dir;
+            if (game_running()) saves_result(false, S(Str::GameRunning));
+            else if (pick(true, &dir)) {
+                g.import_root = saves::find_root(dir);
+                if (g.import_root.empty()) saves_result(false, S(Str::ImportNone));
+                else g.save_status.clear(), g.ask = kAskImport;
+            }
+        });
         if (!g.save_status.empty())
             text(g.save_status, {x, c3.bottom + 8, x + w, c3.bottom + 32}, 12.5f, g.save_status_bad ? kBlood : kGold, 1.0f,
                  DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
@@ -2725,7 +2831,7 @@ struct Painter {
         settings_page(Str::NavControls, pads ? Str::PadCard : Str::KeyboardCard, pads ? 6 : 10, &c);
         std::vector<std::wstring> tabs = {S(Str::TabPlayer1), S(Str::TabPlayer2)};
         for (int p = 1; p <= kPadPlayers; p++) tabs.push_back(format(S(Str::TabPad), p));
-        segmented(kHitCtlTab, c.right - 26 - (int)tabs.size() * 88 - 18, c.top + 12, tabs, g.ctl_tab, 88);
+        segmented(kHitCtlTab, c.right - 26 - (int)tabs.size() * 88 - 18, c.top + 12, tabs, g.ctl_tab, [](int i) { g.ctl_tab = i; }, 88);
         const float top = c.top + 52, rh = 32;
         if (g.ctl_tab < 2) {
             for (int i = 0; i < keys::kInputs; i++) {
@@ -2737,7 +2843,10 @@ struct Painter {
                     D2D1_RECT_F r = {x + 160 + s * 92, y + 1, x + 160 + s * 92 + 84, y + 27};
                     int id = kHitKey + i * 2 + s;
                     bool cap = g.capture == i * 2 + s, hov = g.hover == id;
-                    g_hits.push_back({id, r});
+                    g_hits.push_back({id, r, [i, s] {
+                                          g.capture = i * 2 + s; // a key box: the next key pressed (WM_KEYDOWN)
+                                          SetFocus(g.hwnd);
+                                      }});
                     fill(r, cap ? kBlood : hov ? kInk3 : kInk, cap ? 0.3f : 0.9f, 3);
                     stroke(r, cap || hov ? kGold : kInk3, 1.0f, 3);
                     uint16_t k = kb_key(g.ctl_tab, i, s);
@@ -2754,7 +2863,9 @@ struct Painter {
                 float x = c.left + 26 + col * 390, y = top + row * 40;
                 int src = pad_source(g.ctl_tab - 2, i);
                 text(S((Str)((int)Str::InA + i)), {x, y, x + 150, y + 30}, 13, src != i ? kGold : kAsh); // gold: not its own
-                drop_list(kHitPadMap + i * 16, x + 160, y - 1, {200, 200, 0, 0}, sources[src], sources, src, L"");
+                const std::string key = std::string(kPadPrefix[g.ctl_tab - 2]) + keys::input_ini(i);
+                drop_list(kHitPadMap + i * 16, x + 160, y - 1, {200, 200, 0, 0}, sources[src], sources, src, L"",
+                          [key](int row) { port_ini_set(key.c_str(), keys::input_ini(row)); });
             }
             const bool one = port_ini("pad_ports") == "0"; // every pad is player 1's: player 2's page has no effect
             const int player = g.ctl_tab - 1; // 1-4
@@ -2764,10 +2875,12 @@ struct Painter {
             const int rows = std::max<int>(1, (int)g.pads.size());
             D2D1_RECT_F c2 = {c.left, c.bottom + 36, c.right, c.bottom + 36 + 50 + 42 + rows * 36 + 10};
             const float y2 = card(c2, S(Str::PortsCard), help_id(Str::PortsCard));
-            segmented(kHitPadPorts, c2.left + 26, y2, {S(Str::PortsEach), S(Str::PortsOne)}, one ? 1 : 0, 170);
+            segmented(kHitPadPorts, c2.left + 26, y2, {S(Str::PortsEach), S(Str::PortsOne)}, one ? 1 : 0,
+                      [](int i) { port_ini_set("pad_ports", i ? "0" : "1"); }, 170);
             const bool swapped = port_ini("pad_swap") == "1";
             D2D1_RECT_F sw = {c2.right - 26 - 190, y2, c2.right - 26, y2 + 30};
-            button(kHitPadSwap, sw, S(swapped ? Str::PadSwapped : Str::PadSwap), false, !one);
+            button(kHitPadSwap, sw, S(swapped ? Str::PadSwapped : Str::PadSwap), false, !one,
+                   [] { port_ini_set("pad_swap", port_ini("pad_swap") == "1" ? "0" : "1"); });
             if (swapped && !one) stroke(sw, kGold, 0.9f);
             // who is who, live: the badge and the buttons held light up
             float py = y2 + 42;
@@ -2813,20 +2926,27 @@ struct Painter {
             text(v.empty() ? std::wstring(S(Str::NotChosen)) : from_utf8(v), {cx, y, right - bw - 12, y + 30}, 13.5f,
                  v.empty() ? kAsh : kBone, v.empty() ? 0.7f : 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING,
                  0.0f, true);
-            button(hit, {right - bw, y, right, y + 30}, S(Str::ChooseFile), false);
+            button(hit, {right - bw, y, right, y + 30}, S(Str::ChooseFile), false, true, [hit, k = std::string(key)] {
+                COMDLG_FILTERSPEC spec = {S(Str::OnlineFilter), hit == kHitPickEeprom ? L"*.bin;*.rom" : L"*.qcow2;*.img;*.bin"};
+                std::wstring f;
+                if (pick(false, &f, &spec)) {
+                    port_ini_set(k.c_str(), to_utf8(f));
+                    g.import_result.clear(); // it was about the files before
+                }
+            });
             y += 40;
         };
         label(Str::OnlineSwitch);
-        segmented(kHitOnline, cx, y, {S(Str::On), S(Str::Off)}, port_ini("online") == "1" ? 0 : 1, 72);
+        on_off(kHitOnline, cx, y, "online", false);
         y += 40;
         // UPnP: the home router asked to forward Xbox Live's port to this PC (hayabusa.ini online_upnp, default on)
         label(Str::UpnpRow);
-        segmented(kHitUpnp, cx, y, {S(Str::On), S(Str::Off)}, port_ini("online_upnp") == "0" ? 1 : 0, 72);
+        on_off(kHitUpnp, cx, y, "online_upnp", true);
         text(S(Str::UpnpNote), {cx + 2 * 78 + 10, y - 4, right, y + 34}, 12, kAsh, 0.8f);
         y += 40;
         // the Xbox Communicator from the PC's microphone and speakers (hayabusa.ini voice, default on)
         label(Str::VoiceSwitch);
-        segmented(kHitVoice, cx, y, {S(Str::On), S(Str::Off)}, port_ini("voice") == "0" ? 1 : 0, 72);
+        on_off(kHitVoice, cx, y, "voice", true);
         text(S(Str::VoiceNote), {cx + 2 * 78 + 10, y - 4, right, y + 34}, 12, kAsh, 0.8f);
         y += 40;
         // which microphone and speakers (hayabusa.ini voice_microphone / voice_speaker; none chosen: Windows' default
@@ -2841,7 +2961,9 @@ struct Painter {
                 rows.push_back({devs[i].name, L"", L""});
                 if (devs[i].id == chosen) sel = (int)i + 1;
             }
-            drop_list(hit, cx, y - 1, {420, 480, 0, 0}, rows[sel], rows, sel, L"");
+            drop_list(hit, cx, y - 1, {420, 480, 0, 0}, rows[sel], rows, sel, L"", [k = std::string(key), devs](int row) {
+                if (row <= (int)devs.size()) port_ini_set(k.c_str(), row ? devs[row - 1].id : std::string()); // 0: Windows' default
+            });
             y += 40;
         };
         device_list(kHitVoiceMic, Str::VoiceMicRow, "voice_microphone", g.mics);
@@ -2890,13 +3012,13 @@ struct Painter {
                  1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
             bool can = !busy && !xemu_runs && !game_running();
             if (show_new) {
-                button(kHitNgImport, {right - 2 * bw - 10, y, right - bw - 10, y + 30}, S(Str::NgImport), false, can);
-                button(kHitNewConsole, {right - bw, y, right, y + 30}, S(Str::NewConsole), false, can);
+                button(kHitNgImport, {right - 2 * bw - 10, y, right - bw - 10, y + 30}, S(Str::NgImport), false, can, [] { g.ask = kAskNgImport; });
+                button(kHitNewConsole, {right - bw, y, right, y + 30}, S(Str::NewConsole), false, can, [] { g.ask = kAskNewConsole; });
             }
-            if (broken) button(kHitRebuildConsole, {right - bw, y, right, y + 30}, S(Str::RebuildConsole), false, can);
+            if (broken) button(kHitRebuildConsole, {right - bw, y, right, y + 30}, S(Str::RebuildConsole), false, can, [] { g.ask = kAskRebuildConsole; });
             if (ok) {
-                if (show_register) button(kHitRegister, {right - dw - 10 - bw, y, right - dw - 10, y + 30}, S(Str::RegisterConsole), can, can);
-                button(kHitDashboard, {right - dw, y, right, y + 30}, S(Str::OpenDashboard), false, can);
+                if (show_register) button(kHitRegister, {right - dw - 10 - bw, y, right - dw - 10, y + 30}, S(Str::RegisterConsole), can, can, register_console);
+                button(kHitDashboard, {right - dw, y, right, y + 30}, S(Str::OpenDashboard), false, can, open_dashboard);
             }
         }
         y += 40;
@@ -2948,7 +3070,10 @@ struct Painter {
         text(st, {cx, y, right - bw - 12, y + 30}, 13,
              show_import ? (g.import_bad ? kBlood : kGold) : good ? kGold : none ? kAsh : kBlood, 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
              nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
-        button(kHitImportXemu, {right - bw, y, right, y + 30}, S(Str::OnlineImport), can_import, can_import);
+        button(kHitImportXemu, {right - bw, y, right, y + 30}, S(Str::OnlineImport), can_import, can_import, [] {
+            SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+            online_import();
+        });
 
         // DNS
         bool pc = dns_by_pc(); // a row more: the InsigniaDNS address
@@ -2964,25 +3089,34 @@ struct Painter {
         text(S(by_pc ? Str::DnsManual : Str::DnsAuto) + server + S(whose), {cx, y, right, y + 30}, 13.5f, no_addr ? kBlood : kBone);
         y += 40;
         label(Str::DnsMode);
-        segmented(kHitDnsMode, cx, y, {S(Str::DnsInsignia), S(Str::DnsByConsole)}, pc ? 1 : 0, 170);
+        segmented(kHitDnsMode, cx, y, {S(Str::DnsInsignia), S(Str::DnsByConsole)}, pc ? 1 : 0, [](int i) {
+            port_ini_set("online_dns_mode", i ? "insigniadns" : "insignia");
+            if (i && port_ini("online_insigniadns").empty()) dns_find(); // first time: this PC's
+        }, 170);
         text(S(pc ? Str::DnsConsoleNote : Str::DnsInsigniaNote), {cx + 2 * 176 + 10, y - 4, right, y + 34}, 12, kAsh, 0.8f);
         y += 40;
         if (pc) { // the address, typed (WM_CHAR) or found on this PC
             label(Str::DnsAddr);
             D2D1_RECT_F f = {cx, y, cx + 200, y + 30};
-            g_hits.push_back({kHitDnsAddr, f});
+            g_hits.push_back({kHitDnsAddr, f, [] { // typed: WM_CHAR; a click elsewhere ends it (WM_LBUTTONUP)
+                                  if (g.dns_edit) return;
+                                  g.dns_edit = true;
+                                  g.dns_text = from_utf8(port_ini("online_insigniadns"));
+                                  g.dns_note.clear();
+                                  SetFocus(g.hwnd);
+                              }});
             std::string addr = port_ini("online_insigniadns");
             fill(f, kInk, 0.9f);
             stroke(f, g.dns_edit ? kGold : g.hover == kHitDnsAddr ? kAsh : kInk3);
             bool hint = !g.dns_edit && addr.empty();
             text(g.dns_edit ? g.dns_text + L"\u258F" : hint ? std::wstring(S(Str::DnsAddrHint)) : from_utf8(addr),
                  {f.left + 10, f.top, f.right - 6, f.bottom}, 13.5f, hint ? kAsh : kBone, hint ? 0.7f : 1.0f);
-            button(kHitDnsFind, {cx + 212, y, cx + 212 + 100, y + 30}, S(Str::DnsFind), false);
+            button(kHitDnsFind, {cx + 212, y, cx + 212 + 100, y + 30}, S(Str::DnsFind), false, true, dns_find);
             if (!g.dns_note.empty())
                 text(g.dns_note, {cx + 324, y - 5, right, y + 35}, 12, g.dns_note_bad ? kBlood : kGold);
             y += 40;
         }
-        button(kHitNetCheck, {cx, y, cx + 170, y + 30}, S(Str::NetCheck), false, !g.net_busy);
+        button(kHitNetCheck, {cx, y, cx + 170, y + 30}, S(Str::NetCheck), false, !g.net_busy, net_check);
         {
             std::lock_guard<std::mutex> l(g.net_lock);
             if (!g.net_result.empty())
@@ -2994,8 +3128,9 @@ struct Painter {
         D2D1_RECT_F c3 = {c.left, c2.bottom + 12, c.right, c2.bottom + 12 + 50 + 48};
         y = card(c3, S(Str::LoginCard));
         text(S(Str::LoginHow), {lx, y - 6, right - 300, y + 42}, 12.5f, kBone, 0.9f);
-        button(kHitHelpRegister, {right - 280, y + 2, right - 152, y + 32}, S(Str::RegisterSteps), false);
-        button(kHitInsignia, {right - 140, y + 2, right, y + 32}, S(Str::InsigniaSite), false);
+        button(kHitHelpRegister, {right - 280, y + 2, right - 152, y + 32}, S(Str::RegisterSteps), false, true, [] { g.help = kHitHelpRegister; });
+        button(kHitInsignia, {right - 140, y + 2, right, y + 32}, S(Str::InsigniaSite), false, true,
+               [] { ShellExecuteW(g.hwnd, L"open", L"https://insignia.live/", nullptr, nullptr, SW_SHOWNORMAL); });
     }
 
     void about_page()
@@ -3011,7 +3146,9 @@ struct Painter {
             text(S(label), {lx, y, vx - 10, y + 28}, 13.5f, kAsh);
             D2D1_RECT_F r = {vx, y, vx + std::min(c.right - 26 - vx, measure(v, 13.5f, DWRITE_FONT_WEIGHT_NORMAL) + 4), y + 28};
             bool hov = link >= 0 && g.hover == kHitWebsite + link;
-            if (link >= 0) g_hits.push_back({kHitWebsite + link, r});
+            if (link >= 0)
+                g_hits.push_back({kHitWebsite + link, r,
+                                  [link] { ShellExecuteW(g.hwnd, L"open", kLinks[link], nullptr, nullptr, SW_SHOWNORMAL); }});
             text(v, {vx, y, c.right - 26, y + 28}, 13.5f, link >= 0 ? (hov ? kGold : kBone) : kBone, 1.0f,
                  DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
             if (link >= 0) fill({r.left, r.bottom - 5, r.right - 4, r.bottom - 4}, hov ? kGold : kAsh, hov ? 1.0f : 0.5f);
@@ -3176,11 +3313,17 @@ void paint()
     }
 }
 
-int hit_at(float x, float y)
+// The topmost hit at a point (the last registered), or null
+const Hit *hit_find(float x, float y)
 {
     for (auto it = g_hits.rbegin(); it != g_hits.rend(); ++it)
-        if (inside(it->r, x, y)) return it->id;
-    return -1;
+        if (inside(it->r, x, y)) return &*it;
+    return nullptr;
+}
+int hit_at(float x, float y)
+{
+    const Hit *h = hit_find(x, y);
+    return h ? h->id : -1;
 }
 
 // The window's title: the game shown in the language chosen
@@ -3285,7 +3428,6 @@ void kb_set(int player, int input, int slot, uint16_t k)
 }
 
 // The button of a player's pad (0-3) a game button comes from (pad1_<button> .. pad4_<button>; its own by default)
-const char *const kPadPrefix[kPadPlayers] = {"pad1_", "pad2_", "pad3_", "pad4_"};
 int pad_source(int player, int button)
 {
     std::string v = port_ini((std::string(kPadPrefix[player]) + keys::input_ini(button)).c_str());
@@ -3372,6 +3514,61 @@ void watch_pads(HWND h)
     SetTimer(h, kTimerPads, 33, nullptr);
 }
 
+// --- actions shared by controls (Hit::act) ---------------------------------------------------------------------
+
+void open_list(int id)
+{
+    g.list_open = id;
+    g.list_scroll = g.list_scroll_max = 0;
+}
+void close_list() { open_list(0); }
+
+void show_page(Page p)
+{
+    if (g.page != p) g.page_scroll = g.scroll_target = 0; // another page opens at its top
+    g.page = p;
+    if (p == kSaves) g.saves_read = false;   // read the disk again when the page is opened
+    if (p == kInstall) g.tu_read = false;    // (the game may have installed its update)
+    if (p == kOnline) g.audio_read = false;  // and the microphones and speakers
+}
+
+// After unsaved settings were saved (ask_yes) or dropped (ask_alt): what was asked for goes on
+static void after_unsaved(int ask)
+{
+    if (ask == kAskUnsavedStart) launch_game();
+    else PostMessageW(g.hwnd, WM_CLOSE, 0, 0);
+}
+
+// The confirmation's yes (kAsk*)
+void ask_yes(int ask)
+{
+    switch (ask) {
+    case kAskUnsavedStart:
+    case kAskUnsavedClose: save_settings(), after_unsaved(ask); break;
+    case kAskRestore:
+    case kAskImport: saves_action(ask); break;
+    case kAskDelete: delete_image(); break;
+    case kAskReset: reset_page(g.page); break;
+    case kAskNewConsole: new_console(); break;
+    case kAskRebuildConsole: rebuild_console(); break;
+    case kAskUninstall: uninstall_now(); break;
+    case kAskNgImport: {
+        std::wstring dir;
+        if (pick(true, &dir)) ng_import(dir);
+        break;
+    }
+    case kAskOverwrite:
+    case kAskNonEmpty: start_install(); break;
+    }
+}
+
+// Its other choice where there is one: don't save, then go on
+void ask_alt(int ask)
+{
+    discard_settings();
+    after_unsaved(ask);
+}
+
 LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     float scale = 96.0f / (float)GetDpiForWindow(h);
@@ -3440,7 +3637,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (tip != g.tip || tip >= 0) InvalidateRect(h, nullptr, FALSE); // shown, moved with the mouse, or gone
         if (id != g.hover) {
             g.hover = id;
-            SetCursor(LoadCursorW(nullptr, id >= 0 && id != 0x7fff ? (LPCWSTR)IDC_HAND : (LPCWSTR)IDC_ARROW));
+            SetCursor(LoadCursorW(nullptr, id >= 0 && id != kHitNone ? (LPCWSTR)IDC_HAND : (LPCWSTR)IDC_ARROW));
             InvalidateRect(h, nullptr, FALSE);
         }
         TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, h, 0};
@@ -3454,7 +3651,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_SETCURSOR:
         if (LOWORD(lp) == HTCLIENT) {
-            SetCursor(LoadCursorW(nullptr, g.hover >= 0 && g.hover != 0x7fff ? (LPCWSTR)IDC_HAND : (LPCWSTR)IDC_ARROW));
+            SetCursor(LoadCursorW(nullptr, g.hover >= 0 && g.hover != kHitNone ? (LPCWSTR)IDC_HAND : (LPCWSTR)IDC_ARROW));
             return TRUE;
         }
         break;
@@ -3512,217 +3709,11 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         }
-        int id = hit_at(GET_X_LPARAM(lp) * scale, GET_Y_LPARAM(lp) * scale);
-        if (id != kHitDnsAddr) dns_edit_end(true); // a click elsewhere ends the typing
-        if (g.help) { // the panel is modal: it only closes
-            if (id == kHitHelpClose) g.help = 0;
-            InvalidateRect(h, nullptr, FALSE);
-            return 0;
-        }
-        if (g.list_open) { // a drop-down list: a row chooses it, any click closes the list
-            int row = id - g.list_open - 1;
-            if (g.list_open == kHitGpu && row >= 0 && row < (int)gpu_choices().size())
-                set_gpu_preference(gpu_choices()[row].pref);
-            if (g.list_open == kHitMode && row >= 0 && row < 3) {
-                port_ini_set("fullscreen", row == 0 ? "0" : row == 1 ? "2" : "1");
-                // fullscreen_kind (where Alt+Enter goes from a window) is the game's: entering a fullscreen makes the
-                // other one next (loader d3d/host.cpp switch_display)
-            }
-            if (g.list_open == kHitAspect && row >= 0 && row < kAspectCount && row != aspect_index()) {
-                port_ini_set("widescreen", row ? "0" : "1");
-                port_ini_set("aspect", "16:9");
-                port_ini_set("window", "auto"); // a fixed size belongs to the other shape
-            }
-            if (g.list_open == kHitWin && row >= 0 && row < 5) {
-                const int(*sizes)[2] = kWins[aspect_index()];
-                port_ini_set("window", row ? std::to_string(sizes[row][0]) + "x" + std::to_string(sizes[row][1]) : std::string("auto"));
-            }
-            if (g.ctl_tab >= 2 && g.list_open >= kHitPadMap && g.list_open < kHitPadMap + keys::kButtons * 16 && row >= 0 && row < keys::kButtons)
-                port_ini_set((std::string(kPadPrefix[g.ctl_tab - 2]) + keys::input_ini((g.list_open - kHitPadMap) / 16)).c_str(), keys::input_ini(row));
-            if (g.list_open == kHitAniso && row >= 0 && row < 5) port_ini_set("aniso", std::to_string(kAnisoLevels[row]));
-            if (g.list_open == kHitShadow && row >= 0 && row < 4) port_ini_set("shadow", std::to_string(kShadowScales[row]));
-            if (g.list_open == kHitAa && row >= 0 && row < 5) { // off, FXAA, MSAA 2x / 4x / 8x
-                port_ini_set("aa", row == 1 ? "1" : "0");
-                port_ini_set("msaa", row >= 2 ? std::to_string(kMsaaLevels[row - 2]) : std::string("0"));
-            }
-            if (g.list_open == kHitSysLang && row >= 0 && row < 6) port_ini_set("language", std::to_string(row + 1));
-            if (g.list_open == kHitUninstall) ask_uninstall(row); // asked first
-            if ((g.list_open == kHitVoiceMic || g.list_open == kHitVoiceOut) && row >= 0) { // 0: Windows' default
-                const bool mic = g.list_open == kHitVoiceMic;
-                const std::vector<App::AudioDev> &devs = mic ? g.mics : g.speakers;
-                if (row <= (int)devs.size()) port_ini_set(mic ? "voice_microphone" : "voice_speaker", row ? devs[row - 1].id : std::string());
-            }
-            if (g.list_open == kHitResList && row == 0) {
-                port_ini_set("render", "native");
-                port_ini_set("render_factor", "1.00"); // the in-game PC SETTINGS can leave 1.5 or 2 (x the window)
-            }
-            if (g.list_open == kHitResList && row >= 1 && row <= kMaxScale) {
-                port_ini_set("render", "scale");
-                port_ini_set("scale", std::to_string(row));
-            }
-            g.list_open = 0;
-            g.list_scroll = g.list_scroll_max = 0;
-            InvalidateRect(h, nullptr, FALSE);
-            return 0;
-        }
-        if (g.ask) { // a confirmation: yes does what it asked, no (or outside) closes
-            int ask = g.ask;
-            if (id == kHitAskYes || id == kHitAskNo || id == kHitAskAlt) g.ask = 0;
-            if (ask == kAskUnsavedStart || ask == kAskUnsavedClose) { // save or not, then go on; outside: stay
-                if (id == kHitAskYes) save_settings();
-                if (id == kHitAskAlt) discard_settings();
-                if (id == kHitAskYes || id == kHitAskAlt) {
-                    if (ask == kAskUnsavedStart) launch_game();
-                    else PostMessageW(h, WM_CLOSE, 0, 0);
-                }
-            } else if (id == kHitAskYes) {
-                if (ask == kAskRestore || ask == kAskImport) saves_action(ask);
-                else if (ask == kAskDelete) delete_image();
-                else if (ask == kAskReset) reset_page(g.page);
-                else if (ask == kAskNewConsole) new_console();
-                else if (ask == kAskRebuildConsole) rebuild_console();
-                else if (ask == kAskUninstall) uninstall_now();
-                else if (ask == kAskNgImport) {
-                    std::wstring dir;
-                    if (pick(true, &dir)) ng_import(dir);
-                }
-                else start_install();
-            }
-            InvalidateRect(h, nullptr, FALSE);
-            return 0;
-        }
-        if (id == kHitHelpImage || id == kHitHelpInstalled || id == kHitHelpTu || id == kHitHelpRegister ||
-            (id >= kHitHelpSet && id < kHitHelpSet + kSettingHelpCount))
-            g.help = id;
-        else if (id >= kHitModule && id < kHitModule + kModuleCount) switch_module(id - kHitModule);
-        else if (id >= 0 && id < kPageCount) {
-            if (g.page != (Page)id) g.page_scroll = g.scroll_target = 0; // another page opens at its top
-            g.page = (Page)id;
-            if (g.page == kSaves) g.saves_read = false; // read the disk again when the page is opened
-            if (g.page == kInstall) g.tu_read = false;  // (the game may have installed its update)
-            if (g.page == kOnline) g.audio_read = false;   // and the microphones and speakers
-        }
-        else if (id == kHitLangZh) set_lang(Lang::Zh);
-        else if (id == kHitLangEn) set_lang(Lang::En);
-        else if (id == kHitStart) {
-            if (unsaved()) g.ask = kAskUnsavedStart; // the game reads the saved settings
-            else launch_game();
-        }
-        else if (id == kHitSave) save_settings();
-        else if (id >= kHitCtlTab && id < kHitCtlTab + 2 + kPadPlayers) g.ctl_tab = id - kHitCtlTab;
-        else if (id >= kHitPadPorts && id < kHitPadPorts + 2) port_ini_set("pad_ports", id == kHitPadPorts ? "1" : "0");
-        else if (id == kHitPadSwap) port_ini_set("pad_swap", port_ini("pad_swap") == "1" ? "0" : "1");
-        else if (id >= kHitKey && id < kHitKey + keys::kInputs * 2) {
-            g.capture = id - kHitKey;
-            SetFocus(h);
-        }
-        else if (id >= kHitPadMap && id < kHitPadMap + keys::kButtons * 16 && (id - kHitPadMap) % 16 == 0) {
-            g.list_open = id;
-            g.list_scroll = g.list_scroll_max = 0;
-        }
-        else if (id == kHitOpenSaves) {
-            CreateDirectoryW(save_hdd().c_str(), nullptr);
-            open_folder(save_hdd());
-        }
-        else if (id == kHitClearCache) clear_shader_cache();
-        else if (id >= kHitWebsite && id < kHitWebsite + 4) ShellExecuteW(h, L"open", kLinks[id - kHitWebsite], nullptr, nullptr, SW_SHOWNORMAL);
-        else if (id == kHitOpenBackups) {
-            CreateDirectoryW(backup_root().c_str(), nullptr);
-            open_folder(backup_root());
-        }
-        else if (id == kHitBackupNow) saves_action(0);
-        else if (id >= kHitRestore && id < kHitRestore + 3) {
-            g.restore_index = id - kHitRestore;
-            if (game_running()) saves_result(false, S(Str::GameRunning));
-            else g.ask = kAskRestore;
-        }
-        else if (id == kHitImport) {
-            std::wstring dir;
-            if (game_running()) saves_result(false, S(Str::GameRunning));
-            else if (pick(true, &dir)) {
-                g.import_root = saves::find_root(dir);
-                if (g.import_root.empty()) saves_result(false, S(Str::ImportNone));
-                else g.save_status.clear(), g.ask = kAskImport;
-            }
-        }
-        else if (id == kHitDiscard) discard_settings();
-        else if (id == kHitPickIso) choose_image();
-        else if (id == kHitInstall) request_install();
-        else if (id == kHitCancel) g.prog.cancel = true;
-        else if (id == kHitDeleteIso && g.offer_delete) g.ask = kAskDelete;
-        else if (id == kHitPickGame) choose_existing();
-        else if (id == kHitPickTu) {
-            std::wstring d;
-            if (!installing() && pick(true, &d)) g.tu_dir = d, g.tu_result.clear();
-        }
-        else if (id == kHitInstallTu && !g.tu_dir.empty() && !installing()) install_update_now();
-        else if (id == kHitExportTu && !g.content.empty() && !installing()) export_update_now();
-        else if (id == kHitDefaultPath && !installing()) set_game_folder(default_game_folder());
-        else if (id == kHitResetPage) g.ask = kAskReset;
-        else if (id >= kHitPresent && id < kHitPresent + 2) port_ini_set("low_latency_present", id == kHitPresent ? "1" : "0");
-        else if (id >= kHitSeam && id < kHitSeam + 2) port_ini_set("seamfill", id == kHitSeam ? "1" : "0");
-        else if (id >= kHitFx && id < kHitFx + 2) port_ini_set("effectsnative", id == kHitFx ? "1" : "0");
-        else if (id >= kHitBudget && id < kHitBudget + 2) port_ini_set("compile_budget", id == kHitBudget ? "4" : "-1");
-        else if (id >= kHitShadowSoft && id < kHitShadowSoft + 2) port_ini_set("shadowsoft", id == kHitShadowSoft ? "1" : "0");
-        else if (id >= kHitCpuMode && id < kHitCpuMode + 2) { // the Start page: written at once, it has no Save button
-            port_ini_write("multicore", id == kHitCpuMode ? "0" : "1");
-            g_pending.erase("multicore");
-        } else if (id >= kHitFixedClock && id < kHitFixedClock + 2) {
-            for (const StartToggle &t : kStartToggles)
-                if (id >= t.base && id < t.base + 2) { // written at once, as the CPU cores
-                    port_ini_write(t.key, id == t.base ? "1" : "0");
-                    g_pending.erase(t.key);
-                }
-        }
-        else if (id >= kHitExcl60 && id < kHitExcl60 + 2) port_ini_set("exclusive_60hz", id == kHitExcl60 ? "1" : "0");
-        else if (id >= kHitVsync && id < kHitVsync + 2) port_ini_set("vsync", id == kHitVsync ? "1" : "0");
-        else if (id >= kHitFsRes && id < kHitFsRes + 2) port_ini_set("fullscreen_res", id == kHitFsRes ? "screen" : "window");
-        else if (id >= kHitAudioMode && id < kHitAudioMode + 3)
-            port_ini_set("audio_mode", id == kHitAudioMode ? "mono" : id == kHitAudioMode + 1 ? "stereo" : "surround");
-        else if (id >= kHitDigital && id < kHitDigital + 4) {
-            int k = id - kHitDigital; // off, Dolby Digital, DTS, both
-            port_ini_set("audio_ac3", k == 1 || k == 3 ? "1" : "0");
-            port_ini_set("audio_dts", k >= 2 ? "1" : "0");
-        }
-        else if (id >= kHitHud && id < kHitHud + 2) port_ini_set("perfhud", id == kHitHud ? "1" : "0");
-        else if (id >= kHitOnline && id < kHitOnline + 2) port_ini_set("online", id == kHitOnline ? "1" : "0");
-        else if (id >= kHitVoice && id < kHitVoice + 2) port_ini_set("voice", id == kHitVoice ? "1" : "0");
-        else if (id >= kHitUpnp && id < kHitUpnp + 2) port_ini_set("online_upnp", id == kHitUpnp ? "1" : "0");
-        else if (id >= kHitDnsMode && id < kHitDnsMode + 2) {
-            port_ini_set("online_dns_mode", id == kHitDnsMode ? "insignia" : "insigniadns");
-            if (id != kHitDnsMode && port_ini("online_insigniadns").empty()) dns_find(); // first time: this PC's
-        }
-        else if (id == kHitDnsAddr && !g.dns_edit) {
-            g.dns_edit = true;
-            g.dns_text = from_utf8(port_ini("online_insigniadns"));
-            g.dns_note.clear();
-            SetFocus(h);
-        }
-        else if (id == kHitDnsFind) dns_find();
-        else if (id == kHitPickEeprom || id == kHitPickHdd) {
-            COMDLG_FILTERSPEC spec = {S(Str::OnlineFilter), id == kHitPickEeprom ? L"*.bin;*.rom" : L"*.qcow2;*.img;*.bin"};
-            std::wstring f;
-            if (pick(false, &f, &spec)) {
-                port_ini_set(id == kHitPickEeprom ? "online_eeprom" : "online_hdd", to_utf8(f));
-                g.import_result.clear(); // it was about the files before
-            }
-        }
-        else if (id == kHitNetCheck) net_check();
-        else if (id == kHitNewConsole) g.ask = kAskNewConsole;
-        else if (id == kHitRebuildConsole) g.ask = kAskRebuildConsole;
-        else if (id == kHitNgImport) g.ask = kAskNgImport;
-        else if (id == kHitRegister) register_console();
-        else if (id == kHitDashboard) open_dashboard();
-        else if (id == kHitImportXemu) {
-            SetCursor(LoadCursorW(nullptr, IDC_WAIT));
-            online_import();
-        }
-        else if (id == kHitInsignia) ShellExecuteW(h, L"open", L"https://insignia.live/", nullptr, nullptr, SW_SHOWNORMAL);
-        else if (id == kHitGpu || id == kHitResList || id == kHitMode || id == kHitAspect || id == kHitWin || id == kHitAniso || id == kHitAa || id == kHitSysLang || id == kHitShadow ||
-                 id == kHitVoiceMic || id == kHitVoiceOut || id == kHitUninstall) {
-            g.list_open = id;
-            g.list_scroll = g.list_scroll_max = 0;
-        }
+        const Hit *hit = hit_find(GET_X_LPARAM(lp) * scale, GET_Y_LPARAM(lp) * scale);
+        if (!hit || hit->id != kHitDnsAddr) dns_edit_end(true); // a click elsewhere ends the typing
+        // A copy: the action may open a dialog, during which the window is drawn again and g_hits made anew
+        const std::function<void()> act = hit ? hit->act : nullptr;
+        if (act) act();
         watch_pads(h);
         InvalidateRect(h, nullptr, FALSE);
         return 0;
