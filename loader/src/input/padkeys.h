@@ -8,19 +8,14 @@
 // keys are players 1's and 2's only.
 #pragma once
 
+#include "input/padlayout.h"
+
 #include <cstdint>
 #include <cstdio>
 
 namespace padkeys {
 
-// The pad inputs, in the order of black.ini and the launcher's Controls page
-enum Input {
-    kA, kB, kX, kY, kBlack, kWhite, kLT, kRT, kStart, kBack, kLThumb, kRThumb,
-    kDUp, kDDown, kDLeft, kDRight,
-    kLUp, kLDown, kLLeft, kLRight, kRUp, kRDown, kRLeft, kRRight,
-    kInputs
-};
-constexpr int kButtons = kDUp; // A .. RThumb: the inputs a PC pad button can be remapped to
+using namespace padlayout; // the inputs (Input, kInputs, kButtons) and their names: shared with the launcher
 const char *ini_name(int input);
 
 constexpr int kPadPlayers = 4; // the console's controller ports

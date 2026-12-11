@@ -52,6 +52,19 @@ const CodeRanges &code_ranges()
 
 bool in_game_code(uint32_t addr) { return addr >= code_ranges().game_begin && addr < code_ranges().game_end; }
 bool in_xbe_image(uint32_t addr) { return addr >= code_ranges().image_begin && addr < code_ranges().image_end; }
+uint32_t xbe_image_begin() { return code_ranges().image_begin; }
+uint32_t xbe_image_end() { return code_ranges().image_end; }
+
+bool follows_call(uint32_t v)
+{
+    const uint8_t *p = (const uint8_t *)(uintptr_t)v;
+    if (p[-5] == 0xE8) return true;                                                      // call rel32
+    if (p[-2] == 0xFF && (p[-1] & 0x38) == 0x10 && (p[-1] & 0xC0) != 0x40) return true; // call reg / [reg]
+    if (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) return true;                            // call [reg+d8] / [sib]
+    if (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10) return true;                            // call [abs] / [reg+d32]
+    if (p[-7] == 0xFF && (p[-6] & 0x38) == 0x10) return true;                            // call [sib+d32]
+    return false;
+}
 
 bool image_map(const Xbe &xbe)
 {

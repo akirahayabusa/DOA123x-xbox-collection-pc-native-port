@@ -2,6 +2,7 @@
 //   cl /nologo /EHsc /std:c++17 /D_USER32_ /DGetAsyncKeyState=test_key /I loader\src tools\padkeys_test.cpp
 //      loader\src\input\padkeys.cpp && padkeys_test
 #include "input/bindings.h"
+#include "input/keynames.h"
 #include "input/padkeys.h"
 
 #include <windows.h>
@@ -14,10 +15,6 @@
 static bool g_down[256];
 SHORT WINAPI test_key(int k) { return g_down[k & 255] ? (SHORT)0x8000 : 0; }
 bool running_doa() { return true; }
-namespace bindings { // not under test: a key is its number
-std::string key_ini(uint16_t k) { return k ? std::to_string(k) : ""; }
-uint16_t key_from_ini(const std::string &s) { return (uint16_t)atoi(s.c_str()); }
-} // namespace bindings
 
 static int g_failed;
 static void check(const char *what, int got, int want)
@@ -58,7 +55,7 @@ int main()
     check("its stick", pad.lx, -20000);
     check("with the key's X", pad.analog[2], 255);
 
-    padkeys::load_ini("kp2_a", "81"); // Q
+    padkeys::load_ini("kp2_a", "Q");
     check("black.ini: player 2's A on Q", press(1, {'Q'}).analog[0], 255);
     check("the old key is free", press(1, {VK_NUMPAD3}).analog[0], 0);
     check("player 1's keys are as before", press(0, {'L'}).analog[0], 255);
@@ -95,14 +92,19 @@ int main()
     FILE *f = tmpfile();
     padkeys::save_ini(f);
     rewind(f);
-    int used[256] = {}, twice = 0;
-    char line[128];
+    int used[0x102] = {}, twice = 0, read = 0;
+    char line[128], value[64];
     while (fgets(line, sizeof line, f)) {
-        int a = 0, b = 0;
-        if (strncmp(line, "kp", 2) || sscanf(line, "%31s = %d,%d", name, &a, &b) < 2) continue;
-        for (int k : {a, b})
-            if (k && used[k & 255]++) twice++, printf("      key %d again at %s\n", k, name);
+        if (strncmp(line, "kp", 2) || sscanf(line, "%31s = %63s", name, value) < 2) continue;
+        const std::string v = value;
+        const size_t comma = v.find(',');
+        for (const std::string &part : {v.substr(0, comma), comma == std::string::npos ? std::string() : v.substr(comma + 1)}) {
+            const uint16_t k = keynames::from_ini(part); // the names the file is written with (input/keynames.cpp)
+            if (k && used[k]++) twice++, printf("      key %s again at %s\n", part.c_str(), name);
+        }
+        read++;
     }
+    check("the players' key lines read back", read, 2 * padkeys::kInputs);
     check("keys used twice", twice, 0);
     printf(g_failed ? "%d FAILED\n" : "all passed\n", g_failed);
     return g_failed != 0;

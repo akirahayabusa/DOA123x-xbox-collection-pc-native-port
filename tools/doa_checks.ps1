@@ -1,6 +1,6 @@
 # The checks a Dead or Alive release must pass (tools\make_doa_release.ps1 runs them before it packs anything):
 #   1. the launcher: no control registered without what a click does (check_launcher_hits.py)
-#   2. the tests without a game: controller ports, the two players' keys (ports_test, padkeys_test; built with the programs)
+#   2. the tests without a game, every *_test.exe the build made (controller ports, the two players' keys, key names)
 #   3. the launcher draws every page in both languages (--snap) and exits cleanly
 #   4. each game program starts its game and draws for -Seconds with no stop and no fault (the player's own unpacked games,
 #      never in the repository: -Games names their folder, holding dou, doa3, doa3eu, doa3jp, doa3as, doax; one missing is skipped)
@@ -18,11 +18,13 @@ try {
     & python -I "$root\tools\check_launcher_hits.py" "$root\launcher_doa\src\main.cpp"
     if ($LASTEXITCODE) { throw 'the launcher has a control without an action' }
 
-    # 2
-    foreach ($t in 'ports_test', 'padkeys_test') {
-        $out = & "$Bin\$t.exe"
-        if ($LASTEXITCODE) { $out | Select-String 'FAIL'; throw "$t failed" }
-        "$t`: all passed"
+    # 2: every test the build made (CMake add_test targets: *_test.exe beside the programs)
+    $tests = Get-ChildItem -LiteralPath $Bin -Filter '*_test.exe'
+    if (-not $tests) { throw "no *_test.exe in $Bin`: build the test targets" }
+    foreach ($t in $tests) {
+        $out = & $t.FullName
+        if ($LASTEXITCODE) { $out | Select-String 'FAIL'; throw "$($t.BaseName) failed" }
+        "$($t.BaseName): all passed"
     }
 
     # 3: a copy of the launcher in a folder of its own (it writes launcher.ini beside itself)

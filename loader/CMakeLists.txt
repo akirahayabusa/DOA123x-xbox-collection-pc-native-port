@@ -71,6 +71,7 @@ add_library(blackrt SHARED
   src/input/mouselook.cpp
   src/input/autoaim.cpp
   src/input/bindings.cpp
+  src/input/keynames.cpp
   src/input/padkeys.cpp
   src/input/ports.cpp
   src/input/mouse.cpp
@@ -234,7 +235,7 @@ if(PORT_ICON AND EXISTS "${PORT_ICON}")
 endif()
 
 # Dead or Alive's launcher (launcher_doa): the same look, its own pages, games and texts
-add_executable(launcher_doa WIN32 ../launcher_doa/src/main.cpp ../launcher_doa/src/strings.cpp ../launcher_doa/src/install.cpp
+add_executable(launcher_doa WIN32 ../launcher_doa/src/main.cpp src/input/keynames.cpp ../launcher_doa/src/strings.cpp ../launcher_doa/src/install.cpp
   ../launcher_doa/src/saves.cpp ../launcher_doa/src/keys.cpp ../launcher_doa/src/pads.cpp
   src/input/sdlpad.cpp src/input/ports.cpp # the game program's pad reader and port rules, to show who is who
   ../launcher_doa/src/launcher.rc)
@@ -256,8 +257,12 @@ add_executable(ports_test ../tools/ports_test.cpp src/input/ports.cpp)
 target_include_directories(ports_test PRIVATE src)
 target_compile_options(ports_test PRIVATE /utf-8 /EHsc)
 add_test(NAME ports COMMAND ports_test)
-add_executable(padkeys_test ../tools/padkeys_test.cpp src/input/padkeys.cpp)
+add_executable(padkeys_test ../tools/padkeys_test.cpp src/input/padkeys.cpp src/input/keynames.cpp)
 target_include_directories(padkeys_test PRIVATE src)
 target_compile_definitions(padkeys_test PRIVATE _USER32_ GetAsyncKeyState=test_key) # the test presses the keys itself
 target_compile_options(padkeys_test PRIVATE /utf-8 /EHsc)
 add_test(NAME padkeys COMMAND padkeys_test)
+add_executable(keynames_test ../tools/keynames_test.cpp src/input/keynames.cpp) # what the launcher and the game share
+target_include_directories(keynames_test PRIVATE src)
+target_compile_options(keynames_test PRIVATE /utf-8 /EHsc)
+add_test(NAME keynames COMMAND keynames_test)

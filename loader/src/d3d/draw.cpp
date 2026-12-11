@@ -1314,10 +1314,7 @@ std::atomic<int> g_debug_draws{-1};
 // right after a call instruction), nearest first. A heuristic, like the profiler's: stale values happen.
 static bool game_return_address(uint32_t v)
 {
-    if (!in_game_code(v - 6) || !in_game_code(v)) return false; // the call before it is game code too
-    const uint8_t *c = (const uint8_t *)(uintptr_t)v;
-    return c[-5] == 0xE8 || (c[-2] == 0xFF && (c[-1] & 0x38) == 0x10) || (c[-3] == 0xFF && (c[-2] & 0x38) == 0x10) ||
-           (c[-6] == 0xFF && (c[-5] & 0x38) == 0x10);
+    return in_game_code(v - 7) && in_game_code(v) && follows_call(v); // the call before it is game code too
 }
 
 std::string game_callers(const uint32_t *sp)

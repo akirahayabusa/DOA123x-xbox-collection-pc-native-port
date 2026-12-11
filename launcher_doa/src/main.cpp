@@ -2836,7 +2836,7 @@ struct Painter {
         segmented(kHitCtlTab, c.right - 26 - (int)tabs.size() * 88 - 18, c.top + 12, tabs, g.ctl_tab, [](int i) { g.ctl_tab = i; }, 88);
         const float top = c.top + 52, rh = 32;
         if (g.ctl_tab < 2) {
-            for (int i = 0; i < keys::kInputs; i++) {
+            for (int i = 0; i < padlayout::kInputs; i++) {
                 int col = i < 12 ? 0 : 1, row = i % 12;
                 float x = c.left + 26 + col * 390, y = top + row * rh;
                 text(S((Str)((int)Str::InA + i)), {x, y, x + 150, y + 28}, 13, kAsh, 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
@@ -2859,15 +2859,15 @@ struct Painter {
             text(S(Str::KeyHint), {c.left, c.bottom + 8, c.right, c.bottom + 30}, 12, kAsh, 0.8f);
         } else {
             std::vector<ListRow> sources;
-            for (int b = 0; b < keys::kButtons; b++) sources.push_back({S((Str)((int)Str::InA + b))});
-            for (int i = keys::kButtons - 1; i >= 0; i--) { // drawn bottom up: an open list lies over the rows below it
+            for (int b = 0; b < padlayout::kButtons; b++) sources.push_back({S((Str)((int)Str::InA + b))});
+            for (int i = padlayout::kButtons - 1; i >= 0; i--) { // drawn bottom up: an open list lies over the rows below it
                 int col = i < 6 ? 0 : 1, row = i % 6;
                 float x = c.left + 26 + col * 390, y = top + row * 40;
                 int src = pad_source(g.ctl_tab - 2, i);
                 text(S((Str)((int)Str::InA + i)), {x, y, x + 150, y + 30}, 13, src != i ? kGold : kAsh); // gold: not its own
-                const std::string key = std::string(kPadPrefix[g.ctl_tab - 2]) + keys::input_ini(i);
+                const std::string key = std::string(kPadPrefix[g.ctl_tab - 2]) + padlayout::kInputNames[i];
                 drop_list(kHitPadMap + i * 16, x + 160, y - 1, {200, 200, 0, 0}, sources[src], sources, src, L"",
-                          [key](int row) { port_ini_set(key.c_str(), keys::input_ini(row)); });
+                          [key](int row) { port_ini_set(key.c_str(), padlayout::kInputNames[row]); });
             }
             const bool one = port_ini("pad_ports") == "0"; // every pad is player 1's: player 2's page has no effect
             const int player = g.ctl_tab - 1; // 1-4
@@ -3401,25 +3401,25 @@ void saves_action(int what)
 const char *const kKeyPrefix[2] = {"kp1_", "kp2_"};
 uint16_t kb_key(int player, int input, int slot)
 {
-    std::string v = port_ini((std::string(kKeyPrefix[player]) + keys::input_ini(input)).c_str());
-    if (v.empty()) return keys::default_key(player, input, slot);
+    std::string v = port_ini((std::string(kKeyPrefix[player]) + padlayout::kInputNames[input]).c_str());
+    if (v.empty()) return padlayout::kPlayerKeys[player][input][slot];
     size_t comma = v.find(',');
-    return keys::parse(slot == 0 ? v.substr(0, comma) : comma == std::string::npos ? "" : v.substr(comma + 1));
+    return keynames::from_ini(slot == 0 ? v.substr(0, comma) : comma == std::string::npos ? "" : v.substr(comma + 1));
 }
 
 void kb_write(int player, int input, uint16_t k0, uint16_t k1)
 {
     if (!k0) k0 = k1, k1 = 0;
-    std::string v = k0 ? keys::ini_name(k0) : "none";
-    if (k1) v += "," + keys::ini_name(k1);
-    port_ini_set((std::string(kKeyPrefix[player]) + keys::input_ini(input)).c_str(), v);
+    std::string v = k0 ? keynames::ini(k0) : "none";
+    if (k1) v += "," + keynames::ini(k1);
+    port_ini_set((std::string(kKeyPrefix[player]) + padlayout::kInputNames[input]).c_str(), v);
 }
 
 // A key into a slot (0: clear it); taken from wherever else it was, the other player too, so one key means one input
 void kb_set(int player, int input, int slot, uint16_t k)
 {
     for (int p = 0; k && p < 2; p++)
-        for (int i = 0; i < keys::kInputs; i++)
+        for (int i = 0; i < padlayout::kInputs; i++)
             for (int s = 0; s < 2; s++)
                 if ((p != player || i != input || s != slot) && kb_key(p, i, s) == k)
                     kb_write(p, i, s ? kb_key(p, i, 0) : 0, s ? 0 : kb_key(p, i, 1));
@@ -3432,9 +3432,9 @@ void kb_set(int player, int input, int slot, uint16_t k)
 // The button of a player's pad (0-3) a game button comes from (pad1_<button> .. pad4_<button>; its own by default)
 int pad_source(int player, int button)
 {
-    std::string v = port_ini((std::string(kPadPrefix[player]) + keys::input_ini(button)).c_str());
-    for (int b = 0; b < keys::kButtons; b++)
-        if (v == keys::input_ini(b)) return b;
+    std::string v = port_ini((std::string(kPadPrefix[player]) + padlayout::kInputNames[button]).c_str());
+    for (int b = 0; b < padlayout::kButtons; b++)
+        if (v == padlayout::kInputNames[b]) return b;
     return button;
 }
 
@@ -3477,9 +3477,9 @@ void reset_page(Page p)
         set_gpu_preference(2);
     } else if (p == kControls) {
         for (int p = 0; p < 2; p++)
-            for (int i = 0; i < keys::kInputs; i++) kb_write(p, i, keys::default_key(p, i, 0), keys::default_key(p, i, 1));
+            for (int i = 0; i < padlayout::kInputs; i++) kb_write(p, i, padlayout::kPlayerKeys[p][i][0], padlayout::kPlayerKeys[p][i][1]);
         for (int p = 0; p < kPadPlayers; p++)
-            for (int b = 0; b < keys::kButtons; b++) port_ini_set((std::string(kPadPrefix[p]) + keys::input_ini(b)).c_str(), keys::input_ini(b));
+            for (int b = 0; b < padlayout::kButtons; b++) port_ini_set((std::string(kPadPrefix[p]) + padlayout::kInputNames[b]).c_str(), padlayout::kInputNames[b]);
         port_ini_set("pad_ports", "1");
         port_ini_set("pad_swap", "0");
     } else if (p == kOnline) { // the chosen files and the console stay
@@ -3700,7 +3700,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_LBUTTONUP: {
         if (g.capture >= 0 && !g.drag) { // a click elsewhere cancels a waiting key box
             int cid = hit_at(GET_X_LPARAM(lp) * scale, GET_Y_LPARAM(lp) * scale);
-            if (cid < kHitKey || cid >= kHitKey + keys::kInputs * 2) g.capture = -1;
+            if (cid < kHitKey || cid >= kHitKey + padlayout::kInputs * 2) g.capture = -1;
         }
         if (g.drag) { // the slider's value is saved once it is let go
             char b[16];

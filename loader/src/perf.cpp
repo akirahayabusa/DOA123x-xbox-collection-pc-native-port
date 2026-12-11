@@ -6,6 +6,7 @@
 
 #include "common.h"
 #include "d3d/host.h"
+#include "image.h"
 #include "xthread.h"
 
 #include <d3d9.h>
@@ -126,25 +127,14 @@ std::thread g_sampler;
 HANDLE g_render_thread;
 DWORD g_render_tid;
 uint32_t g_rt_lo, g_rt_hi;
-constexpr uint32_t kGameLo = 0x00011000, kGameHi = 0x00587A40; // the XBE image (code and data)
 std::mutex g_report_lock;
 std::string g_report_text;
 std::wstring g_report_dir;
 std::string g_gpu_name;
 
 // ---- stack heuristics for the sampler ----
-bool in_code(uint32_t v) { return (v >= kGameLo + 8 && v < kGameHi) || (v >= g_rt_lo + 8 && v < g_rt_hi); }
-
-bool after_call(uint32_t v)
-{
-    const uint8_t *p = (const uint8_t *)(uintptr_t)v;
-    if (p[-5] == 0xE8) return true;                                          // call rel32
-    if (p[-2] == 0xFF && (p[-1] & 0x38) == 0x10 && (p[-1] & 0xC0) != 0x40) return true; // call reg / [reg]
-    if (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) return true;                // call [reg+d8] / [sib]
-    if (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10) return true;                // call [abs] / [reg+d32]
-    if (p[-7] == 0xFF && (p[-6] & 0x38) == 0x10) return true;                // call [sib+d32]
-    return false;
-}
+// the program's image (image.cpp) or the port's runtime, with the bytes of a call before the value mapped
+bool in_code(uint32_t v) { return in_xbe_image(v - 8) || (v >= g_rt_lo + 8 && v < g_rt_hi); }
 
 void sampler_main()
 {
@@ -184,7 +174,7 @@ void sampler_main()
             uint32_t end = std::min<uint32_t>(stack_hi, sp + 4096);
             for (uint32_t a = sp; a + 4 <= end && s.n < 6; a += 4) {
                 uint32_t v = *(const uint32_t *)(uintptr_t)a;
-                if (in_code(v) && after_call(v)) s.chain[s.n++] = v;
+                if (in_code(v) && follows_call(v)) s.chain[s.n++] = v;
             }
             g_nsamples = i + 1;
         }
@@ -800,8 +790,8 @@ void start()
     r->fps = g_cfg.fps;
     r->aa = g_cfg.aa;
     r->widescreen = g_cfg.widescreen;
-    r->game_lo = kGameLo;
-    r->game_hi = kGameHi;
+    r->game_lo = xbe_image_begin();
+    r->game_hi = xbe_image_end();
     r->rt_lo = g_rt_lo;
     r->rt_hi = g_rt_hi;
     wchar_t path[MAX_PATH];
