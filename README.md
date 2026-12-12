@@ -1,5 +1,10 @@
 **简体中文** | [English](README.en.md)
 
+> **本项目已停止更新。** 它已和忍者龙剑传移植合并为 **XBOX OG NINJA×DOA PC Launcher**：
+> 下载在 [xbox-og-ninja-x-doa-pc-launcher-release](https://github.com/akirahayabusa/xbox-og-ninja-x-doa-pc-launcher-release/releases/latest)，
+> 源码在 [xbox-og-ninja-x-doa-pc-native-port](https://github.com/akirahayabusa/xbox-og-ninja-x-doa-pc-native-port)。
+> 新启动器的「安装」页可以从本移植的文件夹迁移设定、存档和已装的游戏。这里的 1.1.0 仍可下载，但不再修改。
+
 # 死或生 · PC 原生移植
 
 初代 Xbox 上四部《死或生》的非官方 Windows 原生移植：

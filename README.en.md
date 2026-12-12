@@ -1,5 +1,10 @@
 [简体中文](README.md) | **English**
 
+> **This project is no longer updated.** It has merged with the Ninja Gaiden port into **XBOX OG NINJA×DOA PC Launcher**:
+> downloads in [xbox-og-ninja-x-doa-pc-launcher-release](https://github.com/akirahayabusa/xbox-og-ninja-x-doa-pc-launcher-release/releases/latest),
+> source in [xbox-og-ninja-x-doa-pc-native-port](https://github.com/akirahayabusa/xbox-og-ninja-x-doa-pc-native-port).
+> The new launcher's Install page moves the settings, saves and installed games over from this port's folder. 1.1.0 stays available here but will not change.
+
 # Dead or Alive · native PC port
 
 An unofficial native Windows port of the four Dead or Alive games for the original Xbox:
